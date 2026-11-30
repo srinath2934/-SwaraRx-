@@ -917,6 +917,16 @@ export function ConsultationPage() {
               onCancel={cancelCapture}
             />
             <Waveform levels={recorder.levels} active={captureState === "RECORDING"} />
+            {captureState === "RECORDING" && recorder.signalDetected === false && (
+              <div style={{ fontSize: "0.78rem", color: "#fbbf24" }}>
+                Waiting for audio signal{recorder.activeDeviceLabel ? ` from "${recorder.activeDeviceLabel}"` : ""} — if bars stay flat, pick another Mic below (e.g. Microphone Array) or check Windows mic mute.
+              </div>
+            )}
+            {recorder.diagnostics && recorder.diagnostics.audioFrameCount > 0 && (
+              <div style={{ fontSize: "0.72rem", color: "rgba(255,255,235,0.68)", fontFamily: "monospace" }}>
+                ctx:{recorder.diagnostics.audioContextState} | track:{recorder.diagnostics.trackReadyState} | frames:{recorder.diagnostics.audioFrameCount} | nonEmpty:{recorder.diagnostics.audioFramesNonEmpty} | peak:{recorder.diagnostics.peakSample} | chunks:{recorder.diagnostics.pcmChunkCount} ({recorder.diagnostics.pcmBytesSent}B)
+              </div>
+            )}
             {(recorder.devices?.length ?? 0) > 0 && (
               <div className="mic-device-row" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.78rem", opacity: 0.85 }}>
                 <label htmlFor="mic-select">Mic:</label>

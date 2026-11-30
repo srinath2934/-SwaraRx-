@@ -33,6 +33,7 @@ Tracks every phase and small task from the Master Audit & Functional Completion 
 - [x] `docker compose config` & `docker compose up -d --build` (2 containers: `frontend:3000`, `backend:8000`)
 - [x] Keyless startup & explicit `Load Sample Consultation` verified
 - [x] Re-built local Docker with `useAudioRecorder.ts` mic selector + `peak_sample` detection
+- [x] Re-verified `http://localhost:3000` full Chromium E2E (`qa_local_full.py`: all 6 checks passed, 0 console/page/network errors)
 - [ ] User physical microphone test on `http://localhost:3000`
 
 ## Phase 12 & 13 — Automated Tests & Quality Checks

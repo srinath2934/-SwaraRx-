@@ -45,6 +45,18 @@ export interface AudioInputDevice {
   label: string;
 }
 
+export interface AudioDiagnostics {
+  trackCount: number;
+  trackReadyState: string;
+  audioContextState: string;
+  audioFrameCount: number;
+  audioFramesNonEmpty: number;
+  peakSample: number;
+  rmsLevel: number;
+  pcmChunkCount: number;
+  pcmBytesSent: number;
+}
+
 interface UseAudioRecorderOptions {
   onAudioChunk: (pcm16Buffer: ArrayBuffer) => void;
   onDeviceError: (message: string) => void;
@@ -54,6 +66,19 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
   const [levels, setLevels] = useState<number[]>(() => Array(20).fill(0.08));
   const [devices, setDevices] = useState<AudioInputDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
+  const [activeDeviceLabel, setActiveDeviceLabel] = useState<string>("");
+  const [signalDetected, setSignalDetected] = useState<boolean>(false);
+  const [diagnostics, setDiagnostics] = useState<AudioDiagnostics>({
+    trackCount: 0,
+    trackReadyState: "none",
+    audioContextState: "none",
+    audioFrameCount: 0,
+    audioFramesNonEmpty: 0,
+    peakSample: 0,
+    rmsLevel: 0,
+    pcmChunkCount: 0,
+    pcmBytesSent: 0,
+  });
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
@@ -61,6 +86,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const pendingSamplesRef = useRef<number[]>([]);
   const activeRef = useRef(false);
+  const diagRef = useRef<AudioDiagnostics>(diagnostics);
 
   const cleanup = useCallback(() => {
     activeRef.current = false;
@@ -104,6 +130,17 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
           label: d.label || `Microphone ${i + 1}`,
         }));
       setDevices(inputs);
+      setSelectedDeviceId((prev) => {
+        if (prev) return prev;
+        const preferred = inputs.find(
+          (d) =>
+            d.deviceId !== "default" &&
+            d.deviceId !== "communications" &&
+            !/ai noise-cancelling|stereo mix|virtual/i.test(d.label) &&
+            /microphone array|mic|headset|usb|bluetooth/i.test(d.label)
+        );
+        return preferred ? preferred.deviceId : "";
+      });
     } catch {
       // Ignore device enumeration errors
     }
@@ -111,6 +148,11 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
 
   useEffect(() => {
     void refreshDevices();
+    if (navigator.mediaDevices && "addEventListener" in navigator.mediaDevices) {
+      navigator.mediaDevices.addEventListener("devicechange", refreshDevices);
+      return () => navigator.mediaDevices.removeEventListener("devicechange", refreshDevices);
+    }
+    return undefined;
   }, [refreshDevices]);
 
   const start = useCallback(async (): Promise<boolean> => {
@@ -129,18 +171,8 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         await ctx.resume();
       }
 
-      const audioConstraints: MediaTrackConstraints = {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      };
-      if (selectedDeviceId) {
-        audioConstraints.deviceId = { exact: selectedDeviceId };
-      }
-
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints,
+        audio: selectedDeviceId ? { deviceId: { exact: selectedDeviceId } } : true,
       });
       void refreshDevices();
 
@@ -150,6 +182,8 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         onDeviceError("No active microphone device found.");
         return false;
       }
+      setActiveDeviceLabel(audioTrack.label || "System Default Microphone");
+      setSignalDetected(false);
 
       audioTrack.onended = () => {
         if (activeRef.current) {
@@ -161,6 +195,20 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
       if (ctx.state === "suspended") {
         await ctx.resume();
       }
+
+      const initDiag: AudioDiagnostics = {
+        trackCount: stream.getAudioTracks().length,
+        trackReadyState: audioTrack.readyState,
+        audioContextState: ctx.state,
+        audioFrameCount: 0,
+        audioFramesNonEmpty: 0,
+        peakSample: 0,
+        rmsLevel: 0,
+        pcmChunkCount: 0,
+        pcmBytesSent: 0,
+      };
+      diagRef.current = initDiag;
+      setDiagnostics(initDiag);
 
       const source = ctx.createMediaStreamSource(stream);
       const processor = ctx.createScriptProcessor(4096, 1, 1);
@@ -177,17 +225,39 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         if (!activeRef.current) return;
         const channelData = event.inputBuffer.getChannelData(0);
         const level = computeNormalizedRms(channelData);
+        if (level > 0.01) {
+          setSignalDetected(true);
+        }
         setLevels((prev) => [...prev.slice(1), Math.max(0.08, level)]);
 
         const pcm16 = resampleTo16kHzInt16(channelData, ctx.sampleRate);
+        let framePeak = 0;
         for (let i = 0; i < pcm16.length; i += 1) {
+          const absVal = Math.abs(pcm16[i]);
+          if (absVal > framePeak) framePeak = absVal;
           pendingSamplesRef.current.push(pcm16[i]);
         }
+
+        diagRef.current = {
+          ...diagRef.current,
+          audioContextState: ctx.state,
+          trackReadyState: audioTrack.readyState,
+          audioFrameCount: diagRef.current.audioFrameCount + 1,
+          audioFramesNonEmpty: diagRef.current.audioFramesNonEmpty + (framePeak > 0 ? 1 : 0),
+          peakSample: Math.max(diagRef.current.peakSample, framePeak),
+          rmsLevel: Number(level.toFixed(3)),
+        };
 
         while (pendingSamplesRef.current.length >= CHUNK_TARGET_SAMPLES) {
           const slice = pendingSamplesRef.current.splice(0, CHUNK_TARGET_SAMPLES);
           const out = new Int16Array(slice);
+          diagRef.current.pcmChunkCount += 1;
+          diagRef.current.pcmBytesSent += out.byteLength;
           onAudioChunk(out.buffer);
+        }
+
+        if (diagRef.current.audioFrameCount % 3 === 0) {
+          setDiagnostics({ ...diagRef.current });
         }
       };
 
@@ -222,6 +292,9 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
     devices,
     selectedDeviceId,
     setSelectedDeviceId,
+    activeDeviceLabel,
+    signalDetected,
+    diagnostics,
     start,
     stop,
     cancel: cleanup,
