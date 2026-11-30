@@ -1,0 +1,14 @@
+Source ID,Requirement ID,Requirement Summary,Primary Document,Design Area,Test ID,Status
+SRC-001;SRC-005,SWR-FR-001,Keyless startup and main screen,Functional_Requirements.md,Docker/Config,SWR-TEST-001,PROPOSED
+SRC-001;SRC-005,SWR-FR-002,Missing provider key status,Functional_Requirements.md,Config/UX,SWR-TEST-002,PROPOSED
+SRC-006,SWR-FR-003;SWR-FR-004,Explicit labelled synthetic demo,Functional_Requirements.md,Demo/Schema,SWR-TEST-003;SWR-TEST-004,PROPOSED
+SRC-004,SWR-FR-010;SWR-FR-011,Push-to-talk and Spacebar,Functional_Requirements.md,Audio/UI,SWR-TEST-010;SWR-TEST-011,PROPOSED
+SRC-004,SWR-FR-013;SWR-FR-014,Recording state and waveform,Functional_Requirements.md,UX/Audio,SWR-TEST-013;SWR-TEST-014,PROPOSED
+SRC-004;SRC-006,SWR-FR-023;SWR-FR-024;SWR-FR-025,Partial/final separation and extraction gate,Functional_Requirements.md,WebSocket/Sarvam/Session,SWR-TEST-023;SWR-TEST-024;SWR-TEST-025,PROPOSED
+SRC-006;SRC-007,SWR-FR-030;SWR-FR-031;SWR-FR-032,Groq extraction and validation,Functional_Requirements.md,Clinical/Pydantic,SWR-TEST-030;SWR-TEST-031;SWR-TEST-032,PROPOSED
+SRC-004,SWR-FR-033;SWR-FR-034,Four cards and separate medicine fields,Functional_Requirements.md,Schema/UI,SWR-TEST-033;SWR-TEST-034,PROPOSED
+SRC-004;SRC-006,SWR-FR-040;SWR-FR-041;SWR-FR-042;SWR-FR-043;SWR-FR-044;SWR-FR-045;SWR-FR-046,Voice/manual corrections and preservation,Functional_Requirements.md,Correction handler,SWR-TEST-040;SWR-TEST-041;SWR-TEST-042;SWR-TEST-043;SWR-TEST-044;SWR-TEST-045;SWR-TEST-046,PROPOSED
+SRC-003;SRC-004,SWR-FR-050;SWR-FR-051;SWR-FR-052,Medicine uncertainty and confidence handling,Clinical_Terminology_and_Medicine_Handling.md,Clinical safety/AI,SWR-TEST-050;SWR-TEST-051;SWR-TEST-052,BLOCKED in confidence/catalogue detail
+SRC-004;SRC-006,SWR-FR-053;SWR-FR-054;SWR-FR-062,Doctor confirmation and print,Functional_Requirements.md,Session/Print,SWR-TEST-053;SWR-TEST-054;SWR-TEST-062,PROPOSED
+SRC-004,SWR-FR-060;SWR-FR-061,Readback off by default and optional,Functional_Requirements.md,UX/Readback,SWR-TEST-060;SWR-TEST-061,PROPOSED
+SRC-006,SWR-FR-070;SWR-FR-071,Session isolation and fresh demo copy,Functional_Requirements.md,Session manager,SWR-TEST-070;SWR-TEST-071,PROPOSED

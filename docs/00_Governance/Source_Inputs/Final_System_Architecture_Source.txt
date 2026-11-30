@@ -1,0 +1,627 @@
+# SwaraRx — Final System Architecture
+
+**Document type:** Technical Architecture  
+**Version:** 1.0  
+**Architecture style:** Modular Monolith  
+**Backend:** FastAPI  
+**Frontend:** React + Vite + TypeScript  
+**AI providers:** Sarvam AI Dictate and Groq  
+**Deployment:** Docker Compose  
+**Database:** Not required for the prototype
+
+---
+
+## 1. Architecture Overview
+
+SwaraRx is a voice-first clinical documentation prototype.
+
+The system converts a doctor's spoken clinical notes into a structured clinical document. The doctor can review, correct, confirm, and print the document.
+
+The architecture uses a **modular monolith** with one FastAPI backend. The backend integrates with external AI providers.
+
+```text
+┌──────────────────────────────────────────────┐
+│                 DOCTOR                       │
+│          Speaks clinical notes               │
+└──────────────────────┬───────────────────────┘
+                       │
+                       ▼
+┌──────────────────────────────────────────────┐
+│              FRONTEND                        │
+│          React + Vite + TypeScript            │
+│                                              │
+│  • Push-to-talk / Spacebar                   │
+│  • Microphone recording                      │
+│  • Live waveform                             │
+│  • Partial transcript preview                │
+│  • Clinical document review cards            │
+│  • Voice and manual corrections              │
+│  • Confirm and print                         │
+└──────────────────────┬───────────────────────┘
+                       │
+              WebSocket / HTTPS
+                       │
+                       ▼
+┌──────────────────────────────────────────────┐
+│              FASTAPI BACKEND                 │
+│               MODULAR MONOLITH               │
+│                                              │
+│  ┌────────────────────────────────────────┐  │
+│  │ Audio Handling Module                  │  │
+│  │ • Receive audio                        │  │
+│  │ • Handle recording lifecycle           │  │
+│  │ • Forward audio to Sarvam               │  │
+│  └────────────────────────────────────────┘  │
+│                                              │
+│  ┌────────────────────────────────────────┐  │
+│  │ Session Management Module              │  │
+│  │ • Maintain consultation state           │  │
+│  │ • Store transcript and draft in memory  │  │
+│  └────────────────────────────────────────┘  │
+│                                              │
+│  ┌────────────────────────────────────────┐  │
+│  │ AI Provider Adapters                    │  │
+│  │ • Sarvam Dictate integration            │  │
+│  │ • Groq integration                      │  │
+│  └────────────────────────────────────────┘  │
+│                                              │
+│  ┌────────────────────────────────────────┐  │
+│  │ Clinical Processing Module             │  │
+│  │ • Clinical information extraction       │  │
+│  │ • Structured JSON generation            │  │
+│  │ • Correction interpretation             │  │
+│  └────────────────────────────────────────┘  │
+│                                              │
+│  ┌────────────────────────────────────────┐  │
+│  │ Validation Module                      │  │
+│  │ • Pydantic schema validation            │  │
+│  │ • Missing-field checks                  │  │
+│  │ • Medicine and dosage review flags      │  │
+│  └────────────────────────────────────────┘  │
+│                                              │
+│  ┌────────────────────────────────────────┐  │
+│  │ Demo Module                            │  │
+│  │ • Load sample consultation             │  │
+│  │ • Support keyless demonstration         │  │
+│  └────────────────────────────────────────┘  │
+└──────────────────────┬───────────────────────┘
+                       │
+             External API connections
+                       │
+          ┌────────────┴─────────────┐
+          ▼                          ▼
+┌─────────────────────┐   ┌─────────────────────┐
+│    SARVAM AI        │   │       GROQ          │
+│                     │   │                     │
+│   Sarvam Dictate    │   │ Clinical extraction │
+│   Speech-to-text    │   │ Correction handling │
+│   Transcript output │   │ Structured JSON     │
+└─────────────────────┘   └─────────────────────┘
+```
+
+---
+
+## 2. Technology Stack
+
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Frontend | React | User interface |
+| Frontend tooling | Vite | Development and build |
+| Language | TypeScript | Frontend type safety |
+| Audio capture | Browser Media APIs | Microphone input |
+| Audio processing | AudioWorklet / Web Audio API | Audio capture and resampling |
+| Backend | Python + FastAPI | Application logic |
+| Real-time communication | WebSocket | Audio and transcription events |
+| API communication | HTTP / HTTPS | Request-response operations |
+| Speech recognition | Sarvam Dictate | Speech-to-text |
+| LLM | Groq | Clinical information extraction |
+| Validation | Pydantic | Structured data validation |
+| Session storage | In-memory | Temporary consultation state |
+| Containerization | Docker | Application packaging |
+| Orchestration | Docker Compose | Local application startup |
+
+---
+
+## 3. Frontend Architecture
+
+The frontend is responsible for recording audio and presenting the clinical document.
+
+### Main components
+
+```text
+frontend/
+│
+├── src/
+│   ├── components/
+│   │   ├── SpeakButton.tsx
+│   │   ├── Waveform.tsx
+│   │   ├── TranscriptPreview.tsx
+│   │   ├── PatientSummaryCard.tsx
+│   │   ├── SymptomsCard.tsx
+│   │   ├── PrescriptionCard.tsx
+│   │   ├── FollowUpCard.tsx
+│   │   └── ReviewWarning.tsx
+│   │
+│   ├── pages/
+│   │   └── ConsultationPage.tsx
+│   │
+│   ├── hooks/
+│   │   └── useAudioRecorder.ts
+│   │
+│   ├── services/
+│   │   └── consultationApi.ts
+│   │
+│   ├── types/
+│   │   └── consultation.ts
+│   │
+│   └── App.tsx
+│
+├── package.json
+└── Dockerfile
+```
+
+### Frontend responsibilities
+
+1. Capture the doctor's voice.
+2. Display the recording state and waveform.
+3. Display partial transcription as a preview.
+4. Display the finalized transcript.
+5. Render four clinical review cards.
+6. Support manual editing.
+7. Support voice-based corrections.
+8. Display warnings for uncertain medicine or dosage information.
+9. Allow the doctor to confirm and print the document.
+
+---
+
+## 4. Backend Architecture
+
+The backend is one FastAPI application divided into independent code modules.
+
+```text
+backend/
+│
+├── app/
+│   ├── main.py
+│   │
+│   ├── api/
+│   │   ├── routes.py
+│   │   └── websocket.py
+│   │
+│   ├── audio/
+│   │   ├── audio_handler.py
+│   │   └── audio_converter.py
+│   │
+│   ├── session/
+│   │   └── session_manager.py
+│   │
+│   ├── providers/
+│   │   ├── sarvam_provider.py
+│   │   └── groq_provider.py
+│   │
+│   ├── clinical/
+│   │   ├── extractor.py
+│   │   ├── correction_handler.py
+│   │   └── prompts.py
+│   │
+│   ├── validation/
+│   │   ├── schemas.py
+│   │   └── clinical_checks.py
+│   │
+│   ├── demo/
+│   │   └── sample_consultation.json
+│   │
+│   └── config/
+│       └── settings.py
+│
+├── tests/
+│   └── fixtures/
+│
+├── requirements.txt
+└── Dockerfile
+```
+
+### Backend module responsibilities
+
+| Module | Responsibility |
+|---|---|
+| API | HTTP endpoints and WebSocket connection |
+| Audio | Receive and process audio |
+| Session | Maintain temporary consultation state |
+| Sarvam provider | Connect to Sarvam Dictate |
+| Groq provider | Connect to Groq |
+| Clinical extractor | Extract structured clinical information |
+| Correction handler | Interpret correction instructions |
+| Validation | Validate output structure and identify review conditions |
+| Demo | Load a sample consultation |
+
+---
+
+## 5. AI Processing Architecture
+
+Each AI component has a separate responsibility.
+
+### 5.1 Sarvam AI Dictate
+
+**Purpose:** Speech recognition and transcript generation.
+
+Responsibilities:
+
+- Convert doctor's speech into text.
+- Support relevant Indian languages and mixed-language speech.
+- Provide partial transcription events.
+- Provide finalized transcription.
+- Apply configured punctuation and transcript formatting.
+
+The browser must not connect directly to Sarvam using the secret API key. The FastAPI backend manages this connection.
+
+### 5.2 Groq LLM
+
+**Purpose:** Clinical information extraction and correction interpretation.
+
+Responsibilities:
+
+- Read the finalized transcript.
+- Extract explicitly stated clinical information.
+- Generate structured JSON.
+- Interpret doctor correction instructions.
+- Return targeted field updates.
+
+Groq must not independently diagnose patients or invent prescriptions.
+
+### 5.3 Python and Pydantic
+
+**Purpose:** Validate the structure and basic consistency of the generated output.
+
+Responsibilities:
+
+- Validate JSON fields and data types.
+- Check required structures.
+- Identify missing information.
+- Apply deterministic review checks.
+- Reject invalid structured output.
+
+Pydantic validation does not establish clinical correctness.
+
+---
+
+## 6. End-to-End Data Flow
+
+### Flow 1: Voice consultation
+
+```text
+Doctor starts recording
+        │
+        ▼
+Frontend captures microphone audio
+        │
+        ▼
+Audio is sent to FastAPI over WebSocket
+        │
+        ▼
+FastAPI forwards audio to Sarvam Dictate
+        │
+        ├── Partial transcript
+        │       │
+        │       ▼
+        │   Frontend preview
+        │
+        └── Final transcript
+                │
+                ▼
+          Groq extraction
+                │
+                ▼
+          Structured JSON
+                │
+                ▼
+          Pydantic validation
+                │
+                ▼
+          Review flags
+                │
+                ▼
+          Four clinical cards
+                │
+                ▼
+          Doctor reviews and edits
+                │
+                ▼
+          Doctor confirms
+                │
+                ▼
+          Print document
+```
+
+**Important:** Partial transcripts are for preview only. Clinical extraction starts after the finalized transcript is received.
+
+### Flow 2: Voice correction
+
+```text
+Doctor gives correction
+        │
+        ▼
+Audio capture
+        │
+        ▼
+Sarvam transcription
+        │
+        ▼
+Final correction text
+        │
+        ▼
+Groq receives:
+    • Current clinical draft
+    • Correction instruction
+        │
+        ▼
+Targeted field update
+        │
+        ▼
+Pydantic validation
+        │
+        ▼
+Updated review cards
+        │
+        ▼
+Doctor verifies the change
+```
+
+If a correction is ambiguous, the system must ask the doctor for clarification. It must not guess.
+
+---
+
+## 7. Clinical Document Structure
+
+The application displays four review cards.
+
+### Card 1: Patient Summary
+
+- Patient information, if provided.
+- Consultation summary.
+- Relevant context explicitly stated by the doctor.
+
+### Card 2: Symptoms and Findings
+
+- Symptoms.
+- Duration.
+- Clinical findings.
+- Other relevant observations.
+
+### Card 3: Prescription Table
+
+| Field | Description |
+|---|---|
+| Medicine | Explicitly mentioned medicine |
+| Dosage | Explicitly stated dosage |
+| Frequency | Explicitly stated frequency |
+| Duration | Explicitly stated duration |
+| Instructions | Additional instructions |
+
+Missing information must remain unfilled or be marked for review. The system must not invent medicine names or dosages.
+
+### Card 4: Follow-up
+
+- Follow-up instructions.
+- Review date, if stated.
+- Additional instructions.
+
+---
+
+## 8. Medicine and Dosage Safety
+
+The system must not silently guess clinical information.
+
+### Confidence handling
+
+- Use the configured medicine and dosage confidence threshold.
+- If confidence is below 85%, show an amber warning.
+- Show the top two closest matches when available.
+- Ask the doctor to verify the result.
+- Never automatically select an uncertain medicine or dosage.
+
+**Important:** A model confidence score is not proof of clinical correctness. Doctor confirmation remains mandatory.
+
+### Transcript preservation
+
+Maintain separate values for:
+
+1. Raw recognized transcript.
+2. Finalized transcript.
+3. Structured clinical draft.
+4. Doctor-corrected document.
+
+This makes it possible to review what the system recognized and what the doctor changed.
+
+---
+
+## 9. Session and Storage Strategy
+
+### Prototype decision: No database
+
+Use in-memory session storage.
+
+Store:
+
+- Session identifier.
+- Raw transcript.
+- Finalized transcript.
+- Structured clinical draft.
+- Doctor corrections.
+- Review status.
+
+### Known limitations
+
+- Data disappears when the backend restarts.
+- Data is not shared across independent backend workers.
+- There is no permanent consultation history.
+
+These limitations are acceptable for the current prototype scope. Persistent patient records would require a separate storage and privacy design.
+
+---
+
+## 10. API Design
+
+Suggested initial endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Check backend health |
+| WS | `/ws/consultation/{session_id}` | Audio and transcription events |
+| POST | `/api/consultation/{session_id}/extract` | Process finalized transcript |
+| PATCH | `/api/consultation/{session_id}/document` | Update document fields |
+| POST | `/api/consultation/{session_id}/correction` | Process a correction |
+| POST | `/api/demo/consultation` | Load sample consultation |
+
+The exact endpoint contracts should be finalized during implementation.
+
+---
+
+## 11. Deployment Architecture
+
+Use Docker Compose with two application containers.
+
+```text
+              Docker Compose
+                    │
+          ┌─────────┴──────────┐
+          │                    │
+          ▼                    ▼
+   Frontend Container    Backend Container
+     React + Vite          FastAPI
+          │                    │
+          └─────────┬──────────┘
+                    │
+             External APIs
+                    │
+          ┌─────────┴──────────┐
+          ▼                    ▼
+        Sarvam                Groq
+```
+
+### Containers
+
+| Container | Responsibility |
+|---|---|
+| Frontend | Serve the React application |
+| Backend | Handle audio, sessions, AI integrations and validation |
+
+External AI providers are not containers managed by our Docker Compose file.
+
+### Startup requirements
+
+- `docker-compose.yml` must start the application.
+- The frontend must display its main screen.
+- Missing API keys must not prevent application startup.
+- API keys must be provided through backend environment variables.
+- `.env` must be excluded from Git.
+- `.env.example` must contain placeholder values.
+- The application must show a clear missing-key status.
+
+---
+
+## 12. API Key Management
+
+Use backend environment variables.
+
+```env
+SARVAM_API_KEY=your_sarvam_api_key
+GROQ_API_KEY=your_groq_api_key
+```
+
+Never:
+
+- Hardcode API keys in source code.
+- Expose secret keys through frontend variables.
+- Commit `.env` to GitHub.
+- Send provider credentials to the browser.
+
+When a key is unavailable, the application must still start and provide a clearly labelled sample consultation workflow.
+
+---
+
+## 13. Demo Mode
+
+The application must support a sample consultation without requiring API credentials.
+
+### Demo flow
+
+1. Doctor or evaluator selects the sample consultation.
+2. Backend loads `sample_consultation.json`.
+3. The sample data uses the same clinical document schema.
+4. Frontend displays the four review cards.
+5. Evaluator can edit, review, confirm and print.
+
+Demo mode must be clearly labelled.
+
+It must not claim that a sample transcript was generated by live speech recognition.
+
+The primary product demonstration should show real microphone recording and live AI processing with configured API keys.
+
+---
+
+## 14. Architecture Decisions
+
+| Decision | Final choice | Reason |
+|---|---|---|
+| Architecture | Modular monolith | One core workflow; simpler development and deployment |
+| Backend | FastAPI | One backend application |
+| Frontend | React + Vite | Interactive voice-first interface |
+| Microservices | Not used | No current independent deployment or scaling requirement |
+| Database | Not used | Persistent records are outside prototype scope |
+| Session storage | In-memory | Sufficient for temporary consultation state |
+| Speech recognition | Sarvam Dictate | Primary speech-to-text provider |
+| Clinical extraction | Groq | Structured clinical information extraction |
+| Validation | Pydantic | Structured output validation |
+| Deployment | Docker Compose | Reproducible local startup |
+
+---
+
+## 15. Out of Scope
+
+The prototype does not include:
+
+- Microservices.
+- Permanent patient record storage.
+- User authentication and role management.
+- Hospital-wide EMR integration.
+- Universal desktop cursor injection.
+- WhatsApp integration.
+- Billing and subscription management.
+- Multi-hospital administration.
+- Diagnosis or treatment recommendation engines.
+- Production-scale distributed infrastructure.
+
+These features require separate requirements and validation.
+
+---
+
+## 16. Future Scalability
+
+The modular monolith allows future changes without introducing microservices prematurely.
+
+Consider extracting a module into a separate service only when measurable requirements justify it.
+
+Potential future services:
+
+- Audio processing service.
+- Clinical extraction service.
+- Document management service.
+- Patient records service.
+- Authentication service.
+
+These are future architectural options, not current implementation tasks.
+
+---
+
+## 17. Final Engineering Recommendation
+
+Build SwaraRx as a **React frontend + one modular FastAPI backend + Sarvam Dictate + Groq**, deployed through Docker Compose.
+
+Do not introduce microservices or a database for the current prototype.
+
+Prioritize the complete working flow:
+
+**Doctor speaks → Speech recognition → Clinical extraction → Validation → Review → Correction → Confirmation → Print.**
+
+The main engineering priority is reliable clinical documentation, especially accurate medicine names, dosage, frequency and duration. Infrastructure complexity must not take priority over this core workflow.

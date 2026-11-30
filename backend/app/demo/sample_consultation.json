@@ -1,0 +1,66 @@
+{
+  "fixture_id": "swararx-demo-consultation-v1",
+  "synthetic_notice": "SYNTHETIC DEMO CONSULTATION — NOT REAL PATIENT DATA OR LIVE ASR",
+  "sample_transcript": "Patient Arjun Nair, 42 male, fever since 3 days, mild dry cough, throat mildly congested, chest clear, BP 124/80. Rx Dolo 650 SOS for fever, Augmentin 625 BD khane ke baad, Pan-D before breakfast for 5 days. Review after 5 days or earlier if fever persists.",
+  "clinical_data": {
+    "schema_version": "1.0.0",
+    "patient_summary": {
+      "patient_name": "Arjun Nair (Demo)",
+      "age_text": "42 years",
+      "sex_or_gender": "Male",
+      "summary_text": "42-year-old male presenting with fever for 3 days and mild dry cough.",
+      "relevant_context": null
+    },
+    "symptoms_and_findings": {
+      "symptoms": [
+        "Fever",
+        "Mild dry cough"
+      ],
+      "symptom_duration": "3 days",
+      "clinical_findings": [
+        "Throat mildly congested",
+        "Chest clear"
+      ],
+      "vitals_stated": "BP 124/80",
+      "diagnosis_stated": null,
+      "other_observations": []
+    },
+    "prescription": [
+      {
+        "medicine_name": "Dolo",
+        "strength": "650 mg",
+        "dose": null,
+        "route": null,
+        "frequency": "SOS",
+        "duration": null,
+        "instructions": "For fever",
+        "source_text": "Rx Dolo 650 SOS for fever"
+      },
+      {
+        "medicine_name": "Augmentin",
+        "strength": "625 mg",
+        "dose": null,
+        "route": null,
+        "frequency": "BD",
+        "duration": null,
+        "instructions": "khane ke baad",
+        "source_text": "Augmentin 625 BD khane ke baad"
+      },
+      {
+        "medicine_name": "Pan-D",
+        "strength": null,
+        "dose": null,
+        "route": null,
+        "frequency": null,
+        "duration": "5 days",
+        "instructions": "Before breakfast",
+        "source_text": "Pan-D before breakfast for 5 days"
+      }
+    ],
+    "follow_up": {
+      "timing_text": "After 5 days",
+      "review_date_stated": null,
+      "instructions": "Review earlier if fever persists."
+    }
+  }
+}
