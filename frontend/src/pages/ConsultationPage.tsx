@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   AlertTriangle,
+  Check,
+  Copy,
   FileText,
   FlaskConical,
   HelpCircle,
+  PictureInPicture2,
   RefreshCw,
   Wifi,
   WifiOff,
@@ -90,6 +94,12 @@ export function ConsultationPage() {
 
   const [readbackEnabled, setReadbackEnabled] = useState<boolean>(false);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [autoCopyEnabled, setAutoCopyEnabled] = useState<boolean>(true);
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+  const [pipContainer, setPipContainer] = useState<HTMLElement | null>(null);
+  const pipWindowRef = useRef<Window | null>(null);
+  const autoCopyRef = useRef<boolean>(autoCopyEnabled);
+  autoCopyRef.current = autoCopyEnabled;
 
   const liveConfigured = Boolean(
     health?.providers.sarvam_configured && health?.providers.groq_configured
@@ -206,6 +216,15 @@ export function ConsultationPage() {
       }
       case "transcript.final": {
         setProvisionalText("");
+        if (autoCopyRef.current && event.final_text.trim() && navigator.clipboard?.writeText) {
+          void navigator.clipboard
+            .writeText(event.final_text.trim())
+            .then(() => {
+              setCopiedNotice("Copied to clipboard");
+              setTimeout(() => setCopiedNotice(null), 2500);
+            })
+            .catch(() => undefined);
+        }
         setSession((prev) => {
           if (!prev) return prev;
           const nextTurn = {
@@ -738,6 +757,55 @@ export function ConsultationPage() {
     window.speechSynthesis.speak(utterance);
   };
 
+  const toggleFloatingPill = useCallback(async () => {
+    if (pipWindowRef.current && !pipWindowRef.current.closed) {
+      pipWindowRef.current.close();
+      pipWindowRef.current = null;
+      setPipContainer(null);
+      return;
+    }
+
+    const docPip = (window as unknown as {
+      documentPictureInPicture?: {
+        requestWindow: (opts: { width: number; height: number }) => Promise<Window>;
+      };
+    }).documentPictureInPicture;
+
+    let win: Window | null = null;
+    if (docPip?.requestWindow) {
+      win = await docPip.requestWindow({ width: 360, height: 132 });
+    } else {
+      win = window.open("", "swararx-floating-pill", "popup,width=380,height=150");
+    }
+    if (!win) {
+      setErrorMessage("Popup blocked. Allow popups or use Chrome/Edge for the always-on-top Floating Pill.");
+      return;
+    }
+
+    win.document.title = "SwaraRx Floating Pill";
+    win.document.body.style.margin = "0";
+    win.document.body.style.background = "#1a1a1a";
+    win.document.body.style.color = "#ffffeb";
+    win.document.body.style.fontFamily = "system-ui, -apple-system, sans-serif";
+    const mount = win.document.createElement("div");
+    win.document.body.appendChild(mount);
+    win.addEventListener("pagehide", () => {
+      pipWindowRef.current = null;
+      setPipContainer(null);
+    });
+    pipWindowRef.current = win;
+    setPipContainer(mount);
+  }, []);
+
+  const handleCopyLatest = useCallback(() => {
+    const text = sessionRef.current?.transcript.combined_final_text?.trim();
+    if (!text || !navigator.clipboard?.writeText) return;
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopiedNotice("Copied to clipboard");
+      setTimeout(() => setCopiedNotice(null), 2500);
+    });
+  }, []);
+
   const hasDraft = useMemo(() => {
     if (!session) return false;
     return (
@@ -802,6 +870,15 @@ export function ConsultationPage() {
             </div>
 
             <div className="session-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => void toggleFloatingPill()}
+                title="Open always-on-top mini dictation pill for use alongside other apps"
+              >
+                <PictureInPicture2 size={15} />
+                <span>{pipContainer ? "Close Pill" : "Floating Pill"}</span>
+              </button>
               <button
                 type="button"
                 className="btn-secondary"
@@ -1232,6 +1309,69 @@ export function ConsultationPage() {
           </div>
         )}
       </section>
+      {pipContainer &&
+        createPortal(
+          <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+              <button
+                type="button"
+                disabled={!liveConfigured || (BUSY_STATES.has(captureState) && captureState !== "RECORDING")}
+                onClick={() => {
+                  if (captureState === "RECORDING") stopHold();
+                  else void startHold("DICTATION");
+                }}
+                style={{
+                  flex: 1,
+                  padding: "8px 12px",
+                  borderRadius: "999px",
+                  border: "none",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  background: captureState === "RECORDING" ? "#dc2626" : "#034f46",
+                  color: "#ffffeb",
+                }}
+              >
+                {captureState === "RECORDING"
+                  ? "Stop & Transcribe"
+                  : captureState === "IDLE" || captureState === "ERROR"
+                    ? "Dictate (Auto-Copy)"
+                    : captureState}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyLatest}
+                disabled={!session?.transcript.combined_final_text}
+                title="Copy latest transcript"
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: "999px",
+                  border: "1px solid rgba(255,255,235,0.25)",
+                  background: "rgba(255,255,235,0.1)",
+                  color: "#ffffeb",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                {copiedNotice ? <Check size={14} /> : <Copy size={14} />}
+                <span style={{ fontSize: "0.78rem" }}>{copiedNotice ? "Copied" : "Copy"}</span>
+              </button>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "0.76rem", opacity: 0.85 }}>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={autoCopyEnabled}
+                  onChange={(e) => setAutoCopyEnabled(e.target.checked)}
+                />
+                Auto-copy to clipboard
+              </label>
+              <span>{copiedNotice || (provisionalText ? "Listening..." : captureState)}</span>
+            </div>
+          </div>,
+          pipContainer
+        )}
     </>
   );
 }
