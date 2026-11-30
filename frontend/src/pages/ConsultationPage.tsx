@@ -284,7 +284,20 @@ export function ConsultationPage() {
     }
     const socket = new ConsultationSocket(
       (event) => handleSocketEventRef.current(event),
-      (connected) => setWsConnected(connected)
+      (connected) => {
+        setWsConnected(connected);
+        if (!connected && activeAttemptIdRef.current !== null) {
+          activeAttemptIdRef.current = null;
+          holdReleasedEarlyRef.current = false;
+          spaceHoldRef.current = false;
+          recorderCancelRef.current();
+          setProvisionalText("");
+          setErrorMessage(
+            "Live dictation connection closed before completion. Existing draft preserved. Please retry."
+          );
+          setCaptureState("ERROR");
+        }
+      }
     );
     socketRef.current = socket;
     void socket.connect(sessionId).catch(() => {
