@@ -904,7 +904,32 @@ export function ConsultationPage() {
           </section>
         )}
 
-        <section className="dictation-workspace" aria-label="Voice dictation controls">
+        <nav className="workflow-stepper" aria-label="Consultation workflow steps">
+          <span className={`step-item ${!hasDraft ? "active" : "done"}`}>
+            <span className="step-num">1</span> Dictate
+          </span>
+          <span className="step-line" />
+          <span className={`step-item ${hasDraft && session?.document_status !== "CONFIRMED" ? "active" : session?.document_status === "CONFIRMED" ? "done" : ""}`}>
+            <span className="step-num">2</span> Review
+          </span>
+          <span className="step-line" />
+          <span className={`step-item ${session?.document_status === "CONFIRMED" ? "done" : ""}`}>
+            <span className="step-num">3</span> Confirm
+          </span>
+          <span className="step-line" />
+          <span className={`step-item ${printableSnapshot ? "active" : ""}`}>
+            <span className="step-num">4</span> Print
+          </span>
+        </nav>
+
+        <section
+          className={`dictation-workspace ${
+            Boolean(provisionalText.trim()) || (session?.transcript.turns.length ?? 0) > 0
+              ? "has-transcript"
+              : "no-transcript"
+          }`}
+          aria-label="Voice dictation controls"
+        >
           <div className="dictation-controls-card">
             <SpeakButton
               captureState={captureState}
@@ -969,43 +994,47 @@ export function ConsultationPage() {
         ) : session ? (
           <>
             <main className="clinical-cards-grid">
-              <PatientSummaryCard
-                data={session.clinical_data.patient_summary}
-                provenance={session.field_provenance}
-                flags={cardFlags(session.review_flags, "patient_summary")}
-                saving={saving}
-                onSaveEdits={handleSaveEdits}
-                onAcknowledgeFlag={handleAcknowledgeFlag}
-              />
+              <div className="clinical-col-left">
+                <PatientSummaryCard
+                  data={session.clinical_data.patient_summary}
+                  provenance={session.field_provenance}
+                  flags={cardFlags(session.review_flags, "patient_summary")}
+                  saving={saving}
+                  onSaveEdits={handleSaveEdits}
+                  onAcknowledgeFlag={handleAcknowledgeFlag}
+                />
 
-              <SymptomsCard
-                data={session.clinical_data.symptoms_and_findings}
-                provenance={session.field_provenance}
-                flags={cardFlags(session.review_flags, "symptoms_and_findings")}
-                saving={saving}
-                onSaveEdits={handleSaveEdits}
-                onAcknowledgeFlag={handleAcknowledgeFlag}
-              />
+                <SymptomsCard
+                  data={session.clinical_data.symptoms_and_findings}
+                  provenance={session.field_provenance}
+                  flags={cardFlags(session.review_flags, "symptoms_and_findings")}
+                  saving={saving}
+                  onSaveEdits={handleSaveEdits}
+                  onAcknowledgeFlag={handleAcknowledgeFlag}
+                />
 
-              <PrescriptionCard
-                items={session.clinical_data.prescription}
-                provenance={session.field_provenance}
-                flags={cardFlags(session.review_flags, "prescription")}
-                saving={saving}
-                onSaveEdits={handleSaveEdits}
-                onAddItem={handleAddPrescriptionItem}
-                onRemoveItem={handleRemovePrescriptionItem}
-                onAcknowledgeFlag={handleAcknowledgeFlag}
-              />
+                <FollowUpCard
+                  data={session.clinical_data.follow_up}
+                  provenance={session.field_provenance}
+                  flags={cardFlags(session.review_flags, "follow_up")}
+                  saving={saving}
+                  onSaveEdits={handleSaveEdits}
+                  onAcknowledgeFlag={handleAcknowledgeFlag}
+                />
+              </div>
 
-              <FollowUpCard
-                data={session.clinical_data.follow_up}
-                provenance={session.field_provenance}
-                flags={cardFlags(session.review_flags, "follow_up")}
-                saving={saving}
-                onSaveEdits={handleSaveEdits}
-                onAcknowledgeFlag={handleAcknowledgeFlag}
-              />
+              <div className="clinical-col-right">
+                <PrescriptionCard
+                  items={session.clinical_data.prescription}
+                  provenance={session.field_provenance}
+                  flags={cardFlags(session.review_flags, "prescription")}
+                  saving={saving}
+                  onSaveEdits={handleSaveEdits}
+                  onAddItem={handleAddPrescriptionItem}
+                  onRemoveItem={handleRemovePrescriptionItem}
+                  onAcknowledgeFlag={handleAcknowledgeFlag}
+                />
+              </div>
             </main>
 
             <ConfirmPrintActions
