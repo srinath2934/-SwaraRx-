@@ -498,9 +498,11 @@ export function ConsultationPage() {
 
     if (holdReleasedEarlyRef.current) {
       holdReleasedEarlyRef.current = false;
-      recorderStopRef.current();
-      sock.stopCapture(attemptId);
-      setCaptureState("FINALIZING");
+      activeAttemptIdRef.current = null;
+      recorderCancelRef.current();
+      sock.cancelCapture(attemptId);
+      setCaptureState("IDLE");
+      setErrorMessage("Hold Spacebar or Hold to Dictate while speaking, or press Ctrl+D to toggle hands-free.");
       return;
     }
 
