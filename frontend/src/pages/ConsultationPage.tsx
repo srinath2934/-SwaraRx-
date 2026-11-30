@@ -493,6 +493,19 @@ export function ConsultationPage() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+D (or Cmd+D) toggles dictation on/off anywhere cleanly.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        if (!liveConfiguredRef.current || clarificationRef.current !== null) return;
+        if (captureStateRef.current === "RECORDING") {
+          stopHold();
+          return;
+        }
+        if (BUSY_STATES.has(captureStateRef.current)) return;
+        void startHold("DICTATION");
+        return;
+      }
+
       if (e.code !== "Space" && e.key !== " ") return;
       if (isSpacebarGuarded(e.target)) return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;

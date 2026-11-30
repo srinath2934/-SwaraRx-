@@ -127,7 +127,7 @@ export function SpeakButton({
           {statusLabelMap[captureState]}
         </span>
         <span className="shortcut-hint">
-          Shortcut: hold <kbd>Spacebar</kbd> outside text fields
+          Hold <kbd>Spacebar</kbd> or press <kbd>Ctrl+D</kbd>
         </span>
       </div>
     </div>

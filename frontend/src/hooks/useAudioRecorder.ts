@@ -171,16 +171,45 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         await ctx.resume();
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
+      let stream = await navigator.mediaDevices.getUserMedia({
         audio: selectedDeviceId ? { deviceId: { exact: selectedDeviceId } } : true,
       });
-      void refreshDevices();
 
-      const audioTrack = stream.getAudioTracks()[0];
+      // Now that permission is granted, enumerate devices with real labels.
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const inputs = list
+        .filter((d) => d.kind === "audioinput")
+        .map((d, i) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Microphone ${i + 1}`,
+        }));
+      setDevices(inputs);
+
+      let audioTrack = stream.getAudioTracks()[0];
       if (!audioTrack) {
         cleanup();
         onDeviceError("No active microphone device found.");
         return false;
+      }
+
+      // If System Default opened a known silent virtual driver (e.g. ASUS AI Noise-cancelling),
+      // immediately switch to a real hardware mic in the same capture start.
+      if (!selectedDeviceId && /ai noise-cancelling|stereo mix|virtual/i.test(audioTrack.label || "")) {
+        const hardwareMic = inputs.find(
+          (d) =>
+            d.deviceId !== "default" &&
+            d.deviceId !== "communications" &&
+            !/ai noise-cancelling|stereo mix|virtual/i.test(d.label) &&
+            /microphone array|mic|headset|usb|bluetooth/i.test(d.label)
+        );
+        if (hardwareMic) {
+          for (const t of stream.getTracks()) t.stop();
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { deviceId: { exact: hardwareMic.deviceId } },
+          });
+          setSelectedDeviceId(hardwareMic.deviceId);
+          audioTrack = stream.getAudioTracks()[0];
+        }
       }
       setActiveDeviceLabel(audioTrack.label || "System Default Microphone");
       setSignalDetected(false);
