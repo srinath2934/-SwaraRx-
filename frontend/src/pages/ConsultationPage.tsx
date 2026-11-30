@@ -125,6 +125,7 @@ export function ConsultationPage() {
   const activeAttemptIdRef = useRef<string | null>(null);
   const spaceHoldRef = useRef<boolean>(false);
   const holdReleasedEarlyRef = useRef<boolean>(false);
+  const toggleActiveRef = useRef<boolean>(false);
 
   const sessionRef = useRef<SessionDocumentState | null>(session);
   sessionRef.current = session;
@@ -331,6 +332,7 @@ export function ConsultationPage() {
           activeAttemptIdRef.current = null;
           holdReleasedEarlyRef.current = false;
           spaceHoldRef.current = false;
+          toggleActiveRef.current = false;
           recorderCancelRef.current();
           setProvisionalText("");
           setErrorMessage(
@@ -349,6 +351,7 @@ export function ConsultationPage() {
   const resetTransientControls = useCallback(() => {
     activeAttemptIdRef.current = null;
     spaceHoldRef.current = false;
+    toggleActiveRef.current = false;
     recorderCancelRef.current();
     setProvisionalText("");
     setClarification(null);
@@ -502,7 +505,8 @@ export function ConsultationPage() {
       recorderCancelRef.current();
       sock.cancelCapture(attemptId);
       setCaptureState("IDLE");
-      setErrorMessage("Hold Spacebar or Hold to Dictate while speaking, or press Ctrl+D to toggle hands-free.");
+      toggleActiveRef.current = false;
+      setErrorMessage("Hold Spacebar or Hold to Dictate while speaking, or press F9 (Ctrl+M) to toggle hands-free.");
       return;
     }
 
@@ -510,6 +514,7 @@ export function ConsultationPage() {
   }, []);
 
   const stopHold = useCallback(() => {
+    toggleActiveRef.current = false;
     if (captureStateRef.current === "PERMISSION_REQUESTED" && activeAttemptIdRef.current) {
       holdReleasedEarlyRef.current = true;
       return;
@@ -526,6 +531,7 @@ export function ConsultationPage() {
     const attemptId = activeAttemptIdRef.current;
     activeAttemptIdRef.current = null;
     spaceHoldRef.current = false;
+    toggleActiveRef.current = false;
     recorderCancelRef.current();
     if (attemptId && socketRef.current?.isOpen()) {
       socketRef.current.cancelCapture(attemptId);
@@ -534,18 +540,29 @@ export function ConsultationPage() {
     setCaptureState("IDLE");
   }, []);
 
+  const triggerToggleDictation = useCallback(() => {
+    if (!liveConfiguredRef.current || clarificationRef.current !== null) return;
+    if (captureStateRef.current === "RECORDING") {
+      stopHold();
+      return;
+    }
+    if (BUSY_STATES.has(captureStateRef.current)) return;
+    toggleActiveRef.current = true;
+    void startHold("DICTATION");
+  }, [startHold, stopHold]);
+
+  const triggerToggleDictationRef = useRef(triggerToggleDictation);
+  triggerToggleDictationRef.current = triggerToggleDictation;
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+D (or Cmd+D) toggles dictation on/off anywhere cleanly.
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "d") {
+      // F9 or Ctrl+M toggles hands-free dictation on/off without browser Bookmark/AddressBar conflicts.
+      const isF9 = e.key === "F9" && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const isCtrlM = e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m";
+      if (isF9 || isCtrlM) {
+        if (e.repeat) return;
         e.preventDefault();
-        if (!liveConfiguredRef.current || clarificationRef.current !== null) return;
-        if (captureStateRef.current === "RECORDING") {
-          stopHold();
-          return;
-        }
-        if (BUSY_STATES.has(captureStateRef.current)) return;
-        void startHold("DICTATION");
+        triggerToggleDictationRef.current();
         return;
       }
 
@@ -558,6 +575,7 @@ export function ConsultationPage() {
 
       e.preventDefault();
       spaceHoldRef.current = true;
+      toggleActiveRef.current = false;
       if (
         captureStateRef.current === "IDLE" ||
         captureStateRef.current === "ERROR"
@@ -571,17 +589,20 @@ export function ConsultationPage() {
       if (!spaceHoldRef.current) return;
       e.preventDefault();
       spaceHoldRef.current = false;
+    toggleActiveRef.current = false;
       stopHold();
     };
 
     const handleWindowBlur = () => {
       if (spaceHoldRef.current) {
         spaceHoldRef.current = false;
+    toggleActiveRef.current = false;
         stopHold();
       }
     };
 
     const handleWindowMouseUp = () => {
+      if (toggleActiveRef.current) return;
       if (captureStateRef.current === "RECORDING" || captureStateRef.current === "PERMISSION_REQUESTED") {
         stopHold();
       }
@@ -813,7 +834,18 @@ export function ConsultationPage() {
     win.document.body.style.fontFamily = "system-ui, -apple-system, sans-serif";
     const mount = win.document.createElement("div");
     win.document.body.appendChild(mount);
+    const handlePipKeyDown = (e: KeyboardEvent) => {
+      const isF9 = e.key === "F9" && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const isCtrlM = e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m";
+      if (isF9 || isCtrlM) {
+        if (e.repeat) return;
+        e.preventDefault();
+        triggerToggleDictationRef.current();
+      }
+    };
+    win.addEventListener("keydown", handlePipKeyDown);
     win.addEventListener("pagehide", () => {
+      win?.removeEventListener("keydown", handlePipKeyDown);
       pipWindowRef.current = null;
       setPipContainer(null);
     });
@@ -1365,10 +1397,7 @@ export function ConsultationPage() {
               <button
                 type="button"
                 disabled={!liveConfigured || (BUSY_STATES.has(captureState) && captureState !== "RECORDING")}
-                onClick={() => {
-                  if (captureState === "RECORDING") stopHold();
-                  else void startHold("DICTATION");
-                }}
+                onClick={() => triggerToggleDictation()}
                 style={{
                   flex: 1,
                   padding: "8px 12px",

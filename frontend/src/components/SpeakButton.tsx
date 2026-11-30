@@ -153,8 +153,11 @@ export function SpeakButton({
             Spacebar
           </kbd>{" "}
           or press{" "}
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-            Ctrl+D
+          <kbd
+            title="Hands-free toggle (F9 or Ctrl+M)"
+            className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground"
+          >
+            F9
           </kbd>
         </span>
       </div>
