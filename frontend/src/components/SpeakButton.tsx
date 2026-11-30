@@ -1,4 +1,5 @@
 import { Mic, MicOff, Square, Loader2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { CaptureState } from "../types/consultation";
 
 interface SpeakButtonProps {
@@ -35,7 +36,7 @@ export function SpeakButton({
       : liveConfigured
         ? "Ready to dictate"
         : "Live keys not set",
-    PERMISSION_REQUESTED: "Requesting microphone access...",
+    PERMISSION_REQUESTED: "Waiting for microphone permission...",
     RECORDING:
       captureMode === "CORRECTION"
         ? "Listening for voice correction..."
@@ -47,11 +48,11 @@ export function SpeakButton({
   };
 
   return (
-    <div className="speak-controls">
-      <div className="speak-primary-row">
-        <button
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
           type="button"
-          className={`btn-dictate ${isRecording && captureMode === "DICTATION" ? "recording" : ""}`}
+          size="lg"
           disabled={!liveConfigured || (isBusy && !isRecording)}
           onMouseDown={() => {
             if (!isRecording && !isBusy) onStartHold("DICTATION");
@@ -68,27 +69,33 @@ export function SpeakButton({
             if (isRecording && captureMode === "DICTATION") onStopHold();
           }}
           aria-pressed={isRecording && captureMode === "DICTATION"}
+          className={
+            isRecording && captureMode === "DICTATION"
+              ? "h-11 min-w-[195px] gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              : "h-11 min-w-[195px] gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+          }
         >
           {isBusy ? (
-            <Loader2 className="icon-spin" size={20} />
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : isRecording && captureMode === "DICTATION" ? (
-            <Square size={18} />
+            <Square className="h-4 w-4 fill-current" aria-hidden="true" />
           ) : liveConfigured ? (
-            <Mic size={20} />
+            <Mic className="h-4 w-4" aria-hidden="true" />
           ) : (
-            <MicOff size={20} />
+            <MicOff className="h-4 w-4" aria-hidden="true" />
           )}
-          <span>
+          <span className="text-sm font-medium">
             {isRecording && captureMode === "DICTATION"
               ? "Release to Finalize"
               : "Hold to Dictate"}
           </span>
-        </button>
+        </Button>
 
         {hasDraft && (
-          <button
+          <Button
             type="button"
-            className={`btn-correction ${isRecording && captureMode === "CORRECTION" ? "recording" : ""}`}
+            variant={isRecording && captureMode === "CORRECTION" ? "destructive" : "outline"}
+            size="lg"
             disabled={!liveConfigured || (isBusy && !isRecording)}
             onMouseDown={() => {
               if (!isRecording && !isBusy) onStartHold("CORRECTION");
@@ -104,30 +111,51 @@ export function SpeakButton({
               e.preventDefault();
               if (isRecording && captureMode === "CORRECTION") onStopHold();
             }}
+            aria-pressed={isRecording && captureMode === "CORRECTION"}
+            className="h-11 gap-2"
           >
-            <Mic size={16} />
-            <span>
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            <span className="text-sm font-medium">
               {isRecording && captureMode === "CORRECTION"
-                ? "Release Correction"
+                ? "Release to Correct"
                 : "Hold for Voice Correction"}
             </span>
-          </button>
+          </Button>
         )}
 
-        {isRecording && (
-          <button type="button" className="btn-cancel-capture" onClick={onCancel}>
-            <X size={16} />
+        {(isRecording || captureState === "PERMISSION_REQUESTED") && (
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="gap-1">
+            <X className="h-4 w-4" aria-hidden="true" />
             <span>Cancel</span>
-          </button>
+          </Button>
         )}
       </div>
 
-      <div className="speak-status-row" role="status" aria-live="polite">
-        <span className={`state-pill state-${captureState.toLowerCase()}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span
+          className={`state-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-medium ${
+            isRecording
+              ? "border-destructive-border bg-destructive-surface text-destructive"
+              : captureState === "ERROR"
+                ? "border-destructive-border bg-destructive-surface text-destructive"
+                : isBusy
+                  ? "border-primary/30 bg-accent text-accent-foreground"
+                  : "border-border bg-muted text-muted-foreground"
+          }`}
+          role="status"
+        >
+          {isRecording && <span className="h-1.5 w-1.5 rounded-full bg-destructive" />}
           {statusLabelMap[captureState]}
         </span>
-        <span className="shortcut-hint">
-          Hold <kbd>Spacebar</kbd> or press <kbd>Ctrl+D</kbd>
+        <span className="text-muted-foreground">
+          Hold{" "}
+          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+            Spacebar
+          </kbd>{" "}
+          or press{" "}
+          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+            Ctrl+D
+          </kbd>
         </span>
       </div>
     </div>

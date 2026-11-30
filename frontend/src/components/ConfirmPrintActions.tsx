@@ -7,6 +7,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { SessionDocumentState } from "../types/consultation";
 
 export interface ConfirmPrintActionsProps {
@@ -72,13 +73,16 @@ export function ConfirmPrintActions({
 
   return (
     <section
-      className="confirm-print-panel no-print"
+      className="no-print flex flex-col gap-3 rounded-lg border border-border bg-card p-5"
       aria-label="Clinician confirmation and print actions"
     >
-      <div className="confirm-status-column">
+      <div className="space-y-2">
         {isStale && (
-          <div className="stale-warning-banner" role="alert">
-            <AlertTriangle size={17} />
+          <div
+            className="flex items-center gap-2 rounded-md border border-warning-border bg-warning-surface px-3 py-2 text-sm text-warning-foreground"
+            role="alert"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               <strong>Modified after confirmation:</strong> Clinical data changed after your last
               confirmation. Re-confirm before printing.
@@ -87,28 +91,31 @@ export function ConfirmPrintActions({
         )}
 
         {isEmpty && (
-          <p className="confirm-helper-text">
+          <p className="text-sm text-muted-foreground">
             Dictate a consultation note or load the sample consultation before confirming.
           </p>
         )}
 
         {openBlockingFlags.length > 0 && (
-          <div className="blocking-gate-banner" role="alert">
-            <AlertTriangle size={17} />
+          <div
+            className="flex items-center gap-2 rounded-md border border-destructive-border bg-destructive-surface px-3 py-2 text-sm text-destructive"
+            role="alert"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               <strong>Confirmation blocked:</strong> Resolve {openBlockingFlags.length} blocking
-              issue(s) before confirming.
+              clinical issue(s) (such as missing medicine names) before confirming.
             </span>
           </div>
         )}
 
-        {openAmberFlags.length > 0 && openBlockingFlags.length === 0 && !isEmpty && (
-          <label className="amber-ack-checkbox">
+        {!isEmpty && openBlockingFlags.length === 0 && openAmberFlags.length > 0 && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
             <input
               type="checkbox"
               checked={amberAckChecked}
               onChange={(e) => setAmberAckChecked(e.target.checked)}
-              disabled={saving}
+              className="h-4 w-4 accent-primary"
             />
             <span>
               I have manually reviewed all {openAmberFlags.length} amber review warning(s) and
@@ -118,26 +125,29 @@ export function ConfirmPrintActions({
         )}
 
         {isConfirmedFresh && session.confirmed_snapshot && (
-          <div className="confirmed-status-banner" role="status">
-            <CheckCircle2 size={17} />
+          <div
+            className="flex items-center gap-2 rounded-md border border-confirmed-border bg-confirmed-surface px-3 py-2 text-sm text-confirmed-foreground"
+            role="status"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              <strong>Confirmed</strong> at{" "}
-              {new Date(session.confirmed_snapshot.confirmed_at).toLocaleString()}
-              {session.is_demo ? " (DEMO synthetic snapshot)" : ""}
+              Confirmed by clinician at{" "}
+              {new Date(session.confirmed_snapshot.confirmed_at).toLocaleTimeString()} — ready to
+              print.
             </span>
           </div>
         )}
       </div>
 
-      <div className="confirm-actions-row">
-        <div className="confirm-primary-buttons">
-          <button
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
             type="button"
-            className="btn-confirm-doc"
             onClick={() => void handleConfirmClick()}
             disabled={confirmDisabled}
+            className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           >
-            <ShieldCheck size={17} />
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             <span>
               {isConfirmedFresh
                 ? "Confirmed"
@@ -145,61 +155,59 @@ export function ConfirmPrintActions({
                   ? "Re-confirm Consultation"
                   : "Confirm Consultation"}
             </span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
-            className="btn-print-doc"
+            variant="outline"
             onClick={onPrint}
             disabled={printDisabled}
             title={
               printDisabled
-                ? "Confirm the consultation first to enable printing"
-                : "Print confirmed consultation summary"
+                ? "Confirm the clinical document before printing."
+                : "Print confirmed consultation record"
             }
+            className="gap-2"
           >
-            <Printer size={17} />
+            <Printer className="h-4 w-4" aria-hidden="true" />
             <span>Print Confirmed Document</span>
-          </button>
+          </Button>
         </div>
 
-        <div className="readback-controls">
-          <label className="readback-toggle">
+        <div className="flex flex-wrap items-center gap-2.5 text-sm">
+          <label className="flex cursor-pointer items-center gap-1.5 text-muted-foreground">
             <input
               type="checkbox"
               checked={readbackEnabled}
+              disabled={!readbackSupported}
               onChange={(e) => onToggleReadback(e.target.checked)}
+              className="h-4 w-4 accent-primary"
             />
             <span>Optional audio readback (off by default)</span>
           </label>
 
-          {readbackEnabled && (
-            <div className="readback-action-area">
-              {!readbackSupported ? (
-                <span className="readback-unavailable" role="status">
-                  Browser voice readback is unavailable in this environment.
-                </span>
-              ) : isSpeaking ? (
-                <button
-                  type="button"
-                  className="btn-readback-stop"
-                  onClick={onStopReadback}
-                >
-                  <VolumeX size={15} />
-                  <span>Stop Readback</span>
-                </button>
+          {readbackEnabled && readbackSupported && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={isSpeaking ? onStopReadback : onSpeakSummary}
+              disabled={isEmpty}
+              className="gap-1.5"
+            >
+              {isSpeaking ? (
+                <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <button
-                  type="button"
-                  className="btn-readback-speak"
-                  onClick={onSpeakSummary}
-                  disabled={isEmpty}
-                >
-                  <Volume2 size={15} />
-                  <span>Speak Approved Summary</span>
-                </button>
+                <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-            </div>
+              <span>{isSpeaking ? "Stop Readback" : "Speak Approved Summary"}</span>
+            </Button>
+          )}
+
+          {!readbackSupported && (
+            <span className="text-xs text-muted-foreground">
+              Browser voice readback is unavailable in this environment
+            </span>
           )}
         </div>
       </div>

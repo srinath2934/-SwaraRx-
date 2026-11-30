@@ -9,11 +9,20 @@ import {
   FlaskConical,
   HelpCircle,
   PictureInPicture2,
-  RefreshCw,
+  Plus,
+  Mic,
   Wifi,
   WifiOff,
   X,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type {
   CaptureState,
   ClarificationPrompt,
@@ -840,332 +849,345 @@ export function ConsultationPage() {
       ? session.confirmed_snapshot
       : null;
 
+  const hasTranscriptContent =
+    Boolean(provisionalText.trim()) || (session?.transcript.turns.length ?? 0) > 0;
+
   return (
     <>
-      <div className="app-shell no-print">
-        <header className="app-header">
-          <div className="brand-block">
-            <div className="brand-title-row">
-              <FileText size={22} className="brand-icon" />
-              <h1>SwaraRx</h1>
-              <span className="subtitle-pill">Clinical Dictation Assistant</span>
-            </div>
-            <p className="brand-disclaimer">
-              Draft structuring aid only — clinician review &amp; confirmation required before printing.
-            </p>
-          </div>
+      <div className="min-h-screen bg-background text-foreground no-print">
+        <header className="border-b border-border bg-card">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-3.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-baseline gap-2.5">
+                <FileText className="h-5 w-5 self-center text-primary" aria-hidden="true" />
+                <h1 className="text-[24px] font-semibold tracking-tight text-foreground leading-none">
+                  SwaraRx
+                </h1>
+                <span className="text-sm text-muted-foreground">Clinical Dictation Workspace</span>
+              </div>
 
-          <div className="header-controls">
-            <div className="status-badges">
-              {session?.is_demo || session?.mode === "DEMO" ? (
-                <span className="badge badge-demo">DEMO — SYNTHETIC DATA</span>
-              ) : loadingInitial && !health ? (
-                <span className="badge badge-ws-off">CONNECTING...</span>
-              ) : liveConfigured ? (
-                <span className="badge badge-live">LIVE</span>
-              ) : (
-                <span className="badge badge-key-unset">KEY NOT SET</span>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {session?.is_demo || session?.mode === "DEMO" ? (
+                  <span className="rounded-md border border-warning-border bg-warning-surface px-2.5 py-0.5 text-xs font-semibold text-warning-foreground">
+                    DEMO — SYNTHETIC DATA
+                  </span>
+                ) : loadingInitial && !health ? (
+                  <span className="rounded-md border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                    CONNECTING...
+                  </span>
+                ) : liveConfigured ? (
+                  <span className="rounded-md border border-confirmed-border bg-confirmed-surface px-2.5 py-0.5 text-xs font-semibold text-confirmed-foreground">
+                    LIVE
+                  </span>
+                ) : (
+                  <span className="rounded-md border border-warning-border bg-warning-surface px-2.5 py-0.5 text-xs font-semibold text-warning-foreground">
+                    KEY NOT SET
+                  </span>
+                )}
 
-              {session && (
+                {session && (
+                  <span className="rounded-md border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                    {formatDocumentStatus(session.document_status)}
+                  </span>
+                )}
+
                 <span
-                  className={`badge badge-doc-status status-${session.document_status.toLowerCase()}`}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-medium ${
+                    wsConnected
+                      ? "border-primary/30 bg-accent text-accent-foreground"
+                      : "border-border bg-muted text-muted-foreground"
+                  }`}
+                  title={wsConnected ? "WebSocket connected" : "WebSocket disconnected"}
                 >
-                  {formatDocumentStatus(session.document_status)}
+                  {wsConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+                  <span>{wsConnected ? "WS Connected" : "WS Offline"}</span>
                 </span>
-              )}
-
-              <span
-                className={`badge ${wsConnected ? "badge-ws-on" : "badge-ws-off"}`}
-                title={wsConnected ? "WebSocket connected" : "WebSocket disconnected"}
-              >
-                {wsConnected ? <Wifi size={12} /> : <WifiOff size={12} />}
-                <span>{wsConnected ? "WS Connected" : "WS Offline"}</span>
-              </span>
+              </div>
             </div>
 
-            <div className="session-actions">
-              <button
+            <div className="flex flex-wrap items-center gap-2.5">
+              {(recorder.devices?.length ?? 0) > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <Mic className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <Select
+                    value={recorder.selectedDeviceId || "default"}
+                    onValueChange={(val) => recorder.setSelectedDeviceId?.(val === "default" ? "" : val)}
+                    disabled={captureState === "RECORDING"}
+                  >
+                    <SelectTrigger
+                      aria-label="Select microphone input"
+                      className="h-9 w-[210px] bg-background text-xs"
+                    >
+                      <SelectValue placeholder="System Default Microphone" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">System Default Microphone</SelectItem>
+                      {(recorder.devices ?? []).map((d) => (
+                        <SelectItem key={d.deviceId} value={d.deviceId}>
+                          {d.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <Button
                 type="button"
-                className="btn-secondary"
+                variant="outline"
+                size="sm"
                 onClick={handleCopyLatest}
                 disabled={!hasDraft}
                 title="Copy structured clinical note for Notepad / EMR"
+                className="h-9 gap-1.5"
               >
-                {copiedNotice ? <Check size={15} /> : <Copy size={15} />}
+                {copiedNotice ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copiedNotice ? "Copied!" : "Copy Note"}</span>
-              </button>
-              <button
+              </Button>
+
+              <Button
                 type="button"
-                className="btn-secondary"
+                variant="outline"
+                size="sm"
                 onClick={() => void toggleFloatingPill()}
-                title="Open always-on-top mini dictation pill for use alongside other apps"
+                title="Open always-on-top mini dictation pill"
+                className="h-9 gap-1.5"
               >
-                <PictureInPicture2 size={15} />
+                <PictureInPicture2 className="h-3.5 w-3.5" />
                 <span>{pipContainer ? "Close Pill" : "Floating Pill"}</span>
-              </button>
-              <button
+              </Button>
+
+              <Button
                 type="button"
-                className="btn-secondary"
+                variant="outline"
+                size="sm"
                 onClick={() => void handleLoadDemo()}
                 disabled={saving}
+                className="h-9 gap-1.5"
               >
-                <FlaskConical size={15} />
+                <FlaskConical className="h-3.5 w-3.5" />
                 <span>Load Sample Consultation</span>
-              </button>
-              <button
+              </Button>
+
+              <Button
                 type="button"
-                className="btn-secondary"
+                variant="outline"
+                size="sm"
                 onClick={() => void handleNewConsultation()}
                 disabled={saving}
+                className="h-9 gap-1.5"
               >
-                <RefreshCw size={15} />
+                <Plus className="h-3.5 w-3.5" />
                 <span>New Consultation</span>
-              </button>
+              </Button>
             </div>
           </div>
         </header>
 
-        {!loadingInitial && !liveConfigured && (
-          <div className="notice-banner notice-keyless" role="status">
-            <AlertTriangle size={17} />
-            <span>
-              <strong>Live keys not set:</strong> Configure <code>SARVAM_API_KEY</code> and{" "}
-              <code>GROQ_API_KEY</code> on the backend for live voice dictation, or click{" "}
-              <strong>Load Sample Consultation</strong> to explore the synthetic demo.
-            </span>
-          </div>
-        )}
-
-        {(session?.is_demo || session?.mode === "DEMO") && (
-          <div className="demo-banner" data-testid="demo-banner" role="status">
-            <FlaskConical size={17} />
-            <span>
-              <strong>DEMO / SYNTHETIC DATA</strong> — Synthetic consultation fixture loaded
-              explicitly. Not real patient data or live ASR.
-            </span>
-          </div>
-        )}
-
-        {startupError && (
-          <div className="error-banner" role="alert">
-            <AlertCircle size={17} />
-            <span>{startupError}</span>
-          </div>
-        )}
-
-        {errorMessage && (
-          <div className="error-banner" role="alert">
-            <AlertCircle size={17} />
-            <span>{errorMessage}</span>
-            <button
-              type="button"
-              className="btn-dismiss-banner"
-              onClick={() => setErrorMessage(null)}
-              aria-label="Dismiss error"
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-6 py-4">
+          {!loadingInitial && !liveConfigured && (
+            <div
+              className="flex items-center gap-2 rounded-lg border border-warning-border bg-warning-surface px-4 py-2.5 text-sm text-warning-foreground"
+              role="status"
             >
-              <X size={14} />
-            </button>
-          </div>
-        )}
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                <strong>Live keys not set:</strong> Configure <code>SARVAM_API_KEY</code> and{" "}
+                <code>GROQ_API_KEY</code> on the backend for live voice dictation, or click{" "}
+                <strong>Load Sample Consultation</strong> to explore the synthetic demo.
+              </span>
+            </div>
+          )}
 
-        {clarification && (
-          <section
-            className="clarification-panel"
-            role="dialog"
-            aria-label="Voice correction clarification"
-          >
-            <div className="clarification-header">
-              <div className="clarification-title">
-                <HelpCircle size={18} />
-                <strong>
-                  {clarification.patch_status === "REJECTED_OUT_OF_SCOPE"
-                    ? "Correction Outside Explicit Scope — No Changes Applied"
-                    : "Clarification Required — Existing Draft Unchanged"}
-                </strong>
+          {(session?.is_demo || session?.mode === "DEMO") && (
+            <div
+              className="flex items-center gap-2 rounded-lg border border-warning-border bg-warning-surface px-4 py-2.5 text-sm text-warning-foreground"
+              data-testid="demo-banner"
+              role="status"
+            >
+              <FlaskConical className="h-4 w-4 shrink-0" />
+              <span>
+                <strong>DEMO / SYNTHETIC DATA</strong> — Synthetic consultation fixture loaded
+                explicitly. Not real patient data or live ASR.
+              </span>
+            </div>
+          )}
+
+          {startupError && (
+            <div
+              className="flex items-center gap-2 rounded-lg border border-destructive-border bg-destructive-surface px-4 py-2.5 text-sm text-destructive"
+              role="alert"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{startupError}</span>
+            </div>
+          )}
+
+          {errorMessage && (
+            <div
+              className="flex items-center justify-between gap-2 rounded-lg border border-destructive-border bg-destructive-surface px-4 py-2.5 text-sm text-destructive"
+              role="alert"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{errorMessage}</span>
               </div>
               <button
                 type="button"
-                className="btn-dismiss-banner"
-                onClick={() => setClarification(null)}
-                aria-label="Dismiss clarification"
+                onClick={() => setErrorMessage(null)}
+                aria-label="Dismiss error"
+                className="rounded p-1 hover:bg-destructive/10"
               >
-                <X size={15} />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="clarification-spoken">
-              Heard correction: &ldquo;{clarification.correction_text}&rdquo;
-            </p>
-            <p className="clarification-question">{clarification.clarification_question}</p>
-            {clarification.candidate_matches.length > 0 && (
-              <div className="clarification-candidates">
-                <span>Matching items in current draft:</span>
-                <ul>
-                  {clarification.candidate_matches.map((candidate) => (
-                    <li key={candidate}>{candidate}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="clarification-actions">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setClarification(null)}
-              >
-                Dismiss &amp; Edit Manually
-              </button>
-            </div>
-          </section>
-        )}
+          )}
 
-        <nav className="workflow-stepper" aria-label="Consultation workflow steps">
-          <span className={`step-item ${!hasDraft ? "active" : "done"}`}>
-            <span className="step-num">1</span> Dictate
-          </span>
-          <span className="step-line" />
-          <span className={`step-item ${hasDraft && session?.document_status !== "CONFIRMED" ? "active" : session?.document_status === "CONFIRMED" ? "done" : ""}`}>
-            <span className="step-num">2</span> Review
-          </span>
-          <span className="step-line" />
-          <span className={`step-item ${session?.document_status === "CONFIRMED" ? "done" : ""}`}>
-            <span className="step-num">3</span> Confirm
-          </span>
-          <span className="step-line" />
-          <span className={`step-item ${printableSnapshot ? "active" : ""}`}>
-            <span className="step-num">4</span> Print
-          </span>
-        </nav>
-
-        <section
-          className={`dictation-workspace ${
-            Boolean(provisionalText.trim()) || (session?.transcript.turns.length ?? 0) > 0
-              ? "has-transcript"
-              : "no-transcript"
-          }`}
-          aria-label="Voice dictation controls"
-        >
-          <div className="dictation-controls-card">
-            <SpeakButton
-              captureState={captureState}
-              captureMode={captureMode}
-              liveConfigured={liveConfigured}
-              connecting={loadingInitial && !health}
-              hasDraft={hasDraft}
-              onStartHold={(mode) => void startHold(mode)}
-              onStopHold={stopHold}
-              onCancel={cancelCapture}
-            />
-            <Waveform levels={recorder.levels} active={captureState === "RECORDING"} />
-            {captureState === "RECORDING" && recorder.signalDetected === false && (
-              <div style={{ fontSize: "0.78rem", color: "#fbbf24" }}>
-                Waiting for audio signal{recorder.activeDeviceLabel ? ` from "${recorder.activeDeviceLabel}"` : ""} — if bars stay flat, pick another Mic below (e.g. Microphone Array) or check Windows mic mute.
-              </div>
-            )}
-            {recorder.diagnostics && recorder.diagnostics.audioFrameCount > 0 && (
-              <div style={{ fontSize: "0.72rem", color: "rgba(255,255,235,0.68)", fontFamily: "monospace" }}>
-                ctx:{recorder.diagnostics.audioContextState} | track:{recorder.diagnostics.trackReadyState} | frames:{recorder.diagnostics.audioFrameCount} | nonEmpty:{recorder.diagnostics.audioFramesNonEmpty} | peak:{recorder.diagnostics.peakSample} | chunks:{recorder.diagnostics.pcmChunkCount} ({recorder.diagnostics.pcmBytesSent}B)
-              </div>
-            )}
-            {(recorder.devices?.length ?? 0) > 0 && (
-              <div className="mic-device-row" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.78rem", opacity: 0.85 }}>
-                <label htmlFor="mic-select">Mic:</label>
-                <select
-                  id="mic-select"
-                  value={recorder.selectedDeviceId ?? ""}
-                  onChange={(e) => recorder.setSelectedDeviceId?.(e.target.value)}
-                  disabled={captureState === "RECORDING"}
-                  style={{
-                    flex: 1,
-                    background: "rgba(255,255,235,0.08)",
-                    color: "#ffffeb",
-                    border: "1px solid rgba(255,255,235,0.2)",
-                    borderRadius: "8px",
-                    padding: "4px 8px",
-                    fontSize: "0.78rem",
-                  }}
+          {clarification && (
+            <section
+              className="rounded-lg border border-warning-border bg-warning-surface/70 p-4 space-y-2"
+              role="dialog"
+              aria-label="Voice correction clarification"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-warning-foreground">
+                  <HelpCircle className="h-4 w-4" />
+                  <strong>
+                    {clarification.patch_status === "REJECTED_OUT_OF_SCOPE"
+                      ? "Correction Outside Explicit Scope — No Changes Applied"
+                      : "Clarification Required — Existing Draft Unchanged"}
+                  </strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setClarification(null)}
+                  aria-label="Dismiss clarification"
+                  className="rounded p-1 hover:bg-warning/10"
                 >
-                  <option value="" style={{ color: "#1a1a1a" }}>System Default Microphone</option>
-                  {(recorder.devices ?? []).map((d) => (
-                    <option key={d.deviceId} value={d.deviceId} style={{ color: "#1a1a1a" }}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            )}
-          </div>
-
-          <TranscriptPreview
-            provisionalText={provisionalText}
-            turns={session?.transcript.turns ?? []}
-          />
-        </section>
-
-        {loadingInitial && !session ? (
-          <p className="loading-state" role="status">
-            Initializing consultation workspace...
-          </p>
-        ) : session ? (
-          <>
-            <main className="clinical-cards-grid">
-              <div className="clinical-col-left">
-                <PatientSummaryCard
-                  data={session.clinical_data.patient_summary}
-                  provenance={session.field_provenance}
-                  flags={cardFlags(session.review_flags, "patient_summary")}
-                  saving={saving}
-                  onSaveEdits={handleSaveEdits}
-                  onAcknowledgeFlag={handleAcknowledgeFlag}
-                />
-
-                <SymptomsCard
-                  data={session.clinical_data.symptoms_and_findings}
-                  provenance={session.field_provenance}
-                  flags={cardFlags(session.review_flags, "symptoms_and_findings")}
-                  saving={saving}
-                  onSaveEdits={handleSaveEdits}
-                  onAcknowledgeFlag={handleAcknowledgeFlag}
-                />
-
-                <FollowUpCard
-                  data={session.clinical_data.follow_up}
-                  provenance={session.field_provenance}
-                  flags={cardFlags(session.review_flags, "follow_up")}
-                  saving={saving}
-                  onSaveEdits={handleSaveEdits}
-                  onAcknowledgeFlag={handleAcknowledgeFlag}
-                />
+              <p className="text-sm text-foreground">
+                Heard correction: &ldquo;{clarification.correction_text}&rdquo;
+              </p>
+              <p className="text-sm text-muted-foreground">{clarification.clarification_question}</p>
+              {clarification.candidate_matches.length > 0 && (
+                <div className="text-xs text-muted-foreground">
+                  <span>Matching items in current draft:</span>
+                  <ul className="mt-1 list-disc pl-5">
+                    {clarification.candidate_matches.map((candidate) => (
+                      <li key={candidate}>{candidate}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setClarification(null)}>
+                  Dismiss &amp; Edit Manually
+                </Button>
               </div>
+            </section>
+          )}
 
-              <div className="clinical-col-right">
-                <PrescriptionCard
-                  items={session.clinical_data.prescription}
-                  provenance={session.field_provenance}
-                  flags={cardFlags(session.review_flags, "prescription")}
-                  saving={saving}
-                  onSaveEdits={handleSaveEdits}
-                  onAddItem={handleAddPrescriptionItem}
-                  onRemoveItem={handleRemovePrescriptionItem}
-                  onAcknowledgeFlag={handleAcknowledgeFlag}
-                />
-              </div>
-            </main>
+          <section
+            className={`grid gap-4 ${hasTranscriptContent ? "lg:grid-cols-2" : "grid-cols-1"}`}
+            aria-label="Voice dictation controls"
+          >
+            <div className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-card px-5 py-4">
+              <SpeakButton
+                captureState={captureState}
+                captureMode={captureMode}
+                liveConfigured={liveConfigured}
+                connecting={loadingInitial && !health}
+                hasDraft={hasDraft}
+                onStartHold={(mode) => void startHold(mode)}
+                onStopHold={stopHold}
+                onCancel={cancelCapture}
+              />
+              <Waveform levels={recorder.levels} active={captureState === "RECORDING"} />
+              {captureState === "RECORDING" && recorder.signalDetected === false && (
+                <p className="text-xs font-medium text-warning-foreground">
+                  Waiting for audio signal{recorder.activeDeviceLabel ? ` from "${recorder.activeDeviceLabel}"` : ""} — if bars stay flat, pick another microphone in the header or check Windows mic mute.
+                </p>
+              )}
+              {recorder.diagnostics && recorder.diagnostics.audioFrameCount > 0 && (
+                <p className="font-mono text-[11px] text-muted-foreground">
+                  ctx:{recorder.diagnostics.audioContextState} | track:{recorder.diagnostics.trackReadyState} | frames:{recorder.diagnostics.audioFrameCount} | nonEmpty:{recorder.diagnostics.audioFramesNonEmpty} | peak:{recorder.diagnostics.peakSample} | chunks:{recorder.diagnostics.pcmChunkCount} ({recorder.diagnostics.pcmBytesSent}B)
+                </p>
+              )}
+            </div>
 
-            <ConfirmPrintActions
-              session={session}
-              saving={saving}
-              readbackEnabled={readbackEnabled}
-              readbackSupported={readbackSupported}
-              isSpeaking={isSpeaking}
-              onToggleReadback={handleToggleReadback}
-              onSpeakSummary={handleSpeakSummary}
-              onStopReadback={handleStopReadback}
-              onConfirm={handleConfirm}
-              onPrint={handlePrint}
+            <TranscriptPreview
+              provisionalText={provisionalText}
+              turns={session?.transcript.turns ?? []}
             />
-          </>
-        ) : null}
+          </section>
+
+          {loadingInitial && !session ? (
+            <p className="py-10 text-center text-sm text-muted-foreground" role="status">
+              Initializing consultation workspace...
+            </p>
+          ) : session ? (
+            <>
+              <main className="grid gap-4 lg:grid-cols-12 lg:items-start">
+                <div className="flex flex-col gap-4 lg:col-span-5">
+                  <PatientSummaryCard
+                    data={session.clinical_data.patient_summary}
+                    provenance={session.field_provenance}
+                    flags={cardFlags(session.review_flags, "patient_summary")}
+                    saving={saving}
+                    onSaveEdits={handleSaveEdits}
+                    onAcknowledgeFlag={handleAcknowledgeFlag}
+                  />
+
+                  <SymptomsCard
+                    data={session.clinical_data.symptoms_and_findings}
+                    provenance={session.field_provenance}
+                    flags={cardFlags(session.review_flags, "symptoms_and_findings")}
+                    saving={saving}
+                    onSaveEdits={handleSaveEdits}
+                    onAcknowledgeFlag={handleAcknowledgeFlag}
+                  />
+
+                  <FollowUpCard
+                    data={session.clinical_data.follow_up}
+                    provenance={session.field_provenance}
+                    flags={cardFlags(session.review_flags, "follow_up")}
+                    saving={saving}
+                    onSaveEdits={handleSaveEdits}
+                    onAcknowledgeFlag={handleAcknowledgeFlag}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-4 lg:col-span-7">
+                  <PrescriptionCard
+                    items={session.clinical_data.prescription}
+                    provenance={session.field_provenance}
+                    flags={cardFlags(session.review_flags, "prescription")}
+                    saving={saving}
+                    onSaveEdits={handleSaveEdits}
+                    onAddItem={handleAddPrescriptionItem}
+                    onRemoveItem={handleRemovePrescriptionItem}
+                    onAcknowledgeFlag={handleAcknowledgeFlag}
+                  />
+                </div>
+              </main>
+
+              <ConfirmPrintActions
+                session={session}
+                saving={saving}
+                readbackEnabled={readbackEnabled}
+                readbackSupported={readbackSupported}
+                isSpeaking={isSpeaking}
+                onToggleReadback={handleToggleReadback}
+                onSpeakSummary={handleSpeakSummary}
+                onStopReadback={handleStopReadback}
+                onConfirm={handleConfirm}
+                onPrint={handlePrint}
+              />
+            </>
+          ) : null}
+        </div>
       </div>
 
       <section
