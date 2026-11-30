@@ -1110,7 +1110,7 @@ export function ConsultationPage() {
                   Waiting for audio signal{recorder.activeDeviceLabel ? ` from "${recorder.activeDeviceLabel}"` : ""} — if bars stay flat, pick another microphone in the header or check Windows mic mute.
                 </p>
               )}
-              {recorder.diagnostics && recorder.diagnostics.audioFrameCount > 0 && (
+              {recorder.diagnostics && (
                 <p className="font-mono text-[11px] text-muted-foreground">
                   ctx:{recorder.diagnostics.audioContextState} | track:{recorder.diagnostics.trackReadyState} | frames:{recorder.diagnostics.audioFrameCount} | nonEmpty:{recorder.diagnostics.audioFramesNonEmpty} | peak:{recorder.diagnostics.peakSample} | chunks:{recorder.diagnostics.pcmChunkCount} ({recorder.diagnostics.pcmBytesSent}B)
                 </p>

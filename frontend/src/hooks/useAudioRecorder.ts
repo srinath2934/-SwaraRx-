@@ -227,7 +227,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
 
       const initDiag: AudioDiagnostics = {
         trackCount: stream.getAudioTracks().length,
-        trackReadyState: audioTrack.readyState,
+        trackReadyState: audioTrack.muted ? `${audioTrack.readyState}(muted)` : audioTrack.readyState,
         audioContextState: ctx.state,
         audioFrameCount: 0,
         audioFramesNonEmpty: 0,
@@ -270,7 +270,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         diagRef.current = {
           ...diagRef.current,
           audioContextState: ctx.state,
-          trackReadyState: audioTrack.readyState,
+          trackReadyState: audioTrack.muted ? `${audioTrack.readyState}(muted)` : audioTrack.readyState,
           audioFrameCount: diagRef.current.audioFrameCount + 1,
           audioFramesNonEmpty: diagRef.current.audioFramesNonEmpty + (framePeak > 0 ? 1 : 0),
           peakSample: Math.max(diagRef.current.peakSample, framePeak),
@@ -285,7 +285,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
           onAudioChunk(out.buffer);
         }
 
-        if (diagRef.current.audioFrameCount % 3 === 0) {
+        if (diagRef.current.audioFrameCount === 1 || diagRef.current.audioFrameCount % 3 === 0) {
           setDiagnostics({ ...diagRef.current });
         }
       };
@@ -311,7 +311,12 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
   const stop = useCallback(() => {
     if (activeRef.current && pendingSamplesRef.current.length > 0) {
       const remainder = new Int16Array(pendingSamplesRef.current.splice(0));
+      diagRef.current.pcmChunkCount += 1;
+      diagRef.current.pcmBytesSent += remainder.byteLength;
       onAudioChunk(remainder.buffer);
+    }
+    if (diagRef.current) {
+      setDiagnostics({ ...diagRef.current });
     }
     cleanup();
   }, [cleanup, onAudioChunk]);
