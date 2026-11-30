@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/architecture.png" alt="SwaraRx System Architecture" width="480" />
-</p>
+
 
 <h1 align="center">SwaraRx — Voice-First Clinical Dictation</h1>
 
