@@ -124,7 +124,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
     try {
       const list = await navigator.mediaDevices.enumerateDevices();
       const inputs = list
-        .filter((d) => d.kind === "audioinput")
+        .filter((d) => d.kind === "audioinput" && Boolean(d.deviceId))
         .map((d, i) => ({
           deviceId: d.deviceId,
           label: d.label || `Microphone ${i + 1}`,
@@ -178,7 +178,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
       // Now that permission is granted, enumerate devices with real labels.
       const list = await navigator.mediaDevices.enumerateDevices();
       const inputs = list
-        .filter((d) => d.kind === "audioinput")
+        .filter((d) => d.kind === "audioinput" && Boolean(d.deviceId))
         .map((d, i) => ({
           deviceId: d.deviceId,
           label: d.label || `Microphone ${i + 1}`,

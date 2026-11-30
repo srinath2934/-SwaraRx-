@@ -17,7 +17,7 @@ export function ReviewWarning({ flags, onAcknowledge, compact = false }: ReviewW
       {openFlags.map((flag) => (
         <div
           key={flag.flag_id}
-          className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 ${
             flag.blocking
               ? "border-destructive-border bg-destructive-surface text-destructive"
               : "border-warning-border bg-warning-surface text-warning-foreground"

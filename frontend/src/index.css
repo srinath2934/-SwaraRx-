@@ -217,6 +217,7 @@
     padding: 4px 10px;
     font-size: 0.78rem;
     font-weight: 500;
+    white-space: nowrap;
     border-radius: calc(var(--radius) - 2px);
     border: 1px solid var(--border);
     background: var(--card);
@@ -384,7 +385,7 @@
 
   .rx-fields-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 8px;
   }
 
