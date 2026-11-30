@@ -412,6 +412,31 @@ export function ConsultationPage() {
       return;
     }
 
+    // If microphone permission has not been granted yet, request it cleanly and return to IDLE
+    // so the browser permission popup does not hijack the hold-to-talk gesture.
+    let needsPermissionPrompt = false;
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const perm = await navigator.permissions.query({ name: "microphone" as PermissionName });
+        needsPermissionPrompt = perm.state === "prompt";
+      }
+    } catch {
+      // Safari / browsers without permissions.query for microphone
+    }
+
+    if (needsPermissionPrompt) {
+      const granted = await recorderStartRef.current();
+      recorderCancelRef.current();
+      if (activeAttemptIdRef.current === attemptId) {
+        activeAttemptIdRef.current = null;
+      }
+      if (granted) {
+        setCaptureState("IDLE");
+        setErrorMessage("Microphone access granted. Hold Spacebar or Hold to Dictate while speaking.");
+      }
+      return;
+    }
+
     // Tell backend to open Sarvam WS before/as microphone capture begins so pre-connect chunks are buffered.
     sock.startCapture(attemptId, mode);
 
@@ -500,12 +525,20 @@ export function ConsultationPage() {
       }
     };
 
+    const handleWindowMouseUp = () => {
+      if (captureStateRef.current === "RECORDING" || captureStateRef.current === "PERMISSION_REQUESTED") {
+        stopHold();
+      }
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("mouseup", handleWindowMouseUp);
     window.addEventListener("blur", handleWindowBlur);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("mouseup", handleWindowMouseUp);
       window.removeEventListener("blur", handleWindowBlur);
     };
   }, [startHold, stopHold]);

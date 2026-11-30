@@ -50,6 +50,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const gainRef = useRef<GainNode | null>(null);
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const pendingSamplesRef = useRef<number[]>([]);
   const activeRef = useRef(false);
@@ -61,6 +62,10 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
       processorRef.current.disconnect();
       processorRef.current.onaudioprocess = null;
       processorRef.current = null;
+    }
+    if (gainRef.current) {
+      gainRef.current.disconnect();
+      gainRef.current = null;
     }
     if (sourceRef.current) {
       sourceRef.current.disconnect();
@@ -89,6 +94,14 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
     }
 
     try {
+      // Create & resume AudioContext synchronously inside user gesture before awaiting getUserMedia.
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") {
+        await ctx.resume();
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
@@ -100,6 +113,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
 
       const audioTrack = stream.getAudioTracks()[0];
       if (!audioTrack) {
+        cleanup();
         onDeviceError("No active microphone device found.");
         return false;
       }
@@ -111,8 +125,6 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         }
       };
 
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx();
       if (ctx.state === "suspended") {
         await ctx.resume();
       }
@@ -123,9 +135,9 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
       muteGain.gain.value = 0;
 
       streamRef.current = stream;
-      audioCtxRef.current = ctx;
       sourceRef.current = source;
       processorRef.current = processor;
+      gainRef.current = muteGain;
       activeRef.current = true;
 
       processor.onaudioprocess = (event) => {

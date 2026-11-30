@@ -329,6 +329,15 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
                     )
                     continue
 
+                logger.info(
+                    "capture_stopped session_id=%s attempt_id=%s chunks=%d bytes=%d finals=%d",
+                    session_id,
+                    state.attempt_id,
+                    state.tracker.chunks_received,
+                    state.tracker.bytes_received,
+                    len(state.dictation_finals) + len(state.raw_finals),
+                )
+
                 # Prefer dictation.final; fall back to transcript.final only if dictation.final wasn't emitted.
                 ordered_indices = sorted(set(state.dictation_finals.keys()) | set(state.raw_finals.keys()))
                 final_parts: list[str] = []
