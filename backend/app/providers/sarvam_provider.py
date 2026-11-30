@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import inspect
 import json
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Protocol
@@ -136,11 +135,9 @@ class LiveSarvamTurnSession:
                 retryable=False,
             )
         headers = {"api-subscription-key": self._settings.sarvam_api_key.strip()}
-        connect_params = inspect.signature(websockets.connect).parameters
-        header_kwarg = "additional_headers" if "additional_headers" in connect_params else "extra_headers"
         try:
             self._ws = await asyncio.wait_for(
-                websockets.connect(self._build_url(), **{header_kwarg: headers}),
+                websockets.connect(self._build_url(), additional_headers=headers),
                 timeout=10.0,
             )
         except InvalidStatus as exc:
