@@ -3,6 +3,31 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const TARGET_SAMPLE_RATE = 16000;
 const CHUNK_TARGET_SAMPLES = 1600; // ~100ms at 16kHz
 
+const WORKLET_PROCESSOR_CODE = `
+class SwaraRxPcmProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this._buf = new Float32Array(2048);
+    this._offset = 0;
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (!input || !input[0]) return true;
+    const ch = input[0];
+    for (let i = 0; i < ch.length; i++) {
+      this._buf[this._offset++] = ch[i];
+      if (this._offset >= this._buf.length) {
+        const out = this._buf.slice();
+        this.port.postMessage(out, [out.buffer]);
+        this._offset = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("swararx-pcm-capture", SwaraRxPcmProcessor);
+`;
+
 /**
  * Resample mono Float32 PCM from `srcRate` to 16000 Hz signed 16-bit little-endian PCM.
  * Performs actual linear interpolation resampling (never relabels sample rates).
@@ -81,7 +106,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
   });
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const processorRef = useRef<AudioWorkletNode | ScriptProcessorNode | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const pendingSamplesRef = useRef<number[]>([]);
@@ -93,7 +118,11 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
     pendingSamplesRef.current = [];
     if (processorRef.current) {
       processorRef.current.disconnect();
-      processorRef.current.onaudioprocess = null;
+      if ("onaudioprocess" in processorRef.current) {
+        processorRef.current.onaudioprocess = null;
+      } else {
+        processorRef.current.port.onmessage = null;
+      }
       processorRef.current = null;
     }
     if (gainRef.current) {
@@ -240,19 +269,16 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
       setDiagnostics(initDiag);
 
       const source = ctx.createMediaStreamSource(stream);
-      const processor = ctx.createScriptProcessor(4096, 1, 1);
       const muteGain = ctx.createGain();
       muteGain.gain.value = 0;
 
       streamRef.current = stream;
       sourceRef.current = source;
-      processorRef.current = processor;
       gainRef.current = muteGain;
       activeRef.current = true;
 
-      processor.onaudioprocess = (event) => {
+      const handlePcmFrame = (channelData: Float32Array) => {
         if (!activeRef.current) return;
-        const channelData = event.inputBuffer.getChannelData(0);
         const level = computeNormalizedRms(channelData);
         if (level > 0.01) {
           setSignalDetected(true);
@@ -290,9 +316,32 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         }
       };
 
-      source.connect(processor);
-      processor.connect(muteGain);
-      muteGain.connect(ctx.destination);
+      if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+        const blob = new Blob([WORKLET_PROCESSOR_CODE], { type: "application/javascript" });
+        const workletUrl = URL.createObjectURL(blob);
+        try {
+          await ctx.audioWorklet.addModule(workletUrl);
+        } finally {
+          URL.revokeObjectURL(workletUrl);
+        }
+        const workletNode = new AudioWorkletNode(ctx, "swararx-pcm-capture");
+        workletNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
+          handlePcmFrame(event.data);
+        };
+        processorRef.current = workletNode;
+        source.connect(workletNode);
+        workletNode.connect(muteGain);
+        muteGain.connect(ctx.destination);
+      } else {
+        const processor = ctx.createScriptProcessor(4096, 1, 1);
+        processor.onaudioprocess = (event) => {
+          handlePcmFrame(event.inputBuffer.getChannelData(0));
+        };
+        processorRef.current = processor;
+        source.connect(processor);
+        processor.connect(muteGain);
+        muteGain.connect(ctx.destination);
+      }
       return true;
     } catch (err) {
       cleanup();
