@@ -1,16 +1,18 @@
 :root {
   color-scheme: light;
-  --bg-page: #f4f7f9;
+  --bg-page: #faf9f5;
   --bg-surface: #ffffff;
-  --bg-subtle: #f8fafc;
-  --border-subtle: #dbe3ea;
-  --border-strong: #b6c4d1;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --brand-primary: #0f766e;
-  --brand-primary-hover: #0d5e57;
-  --brand-soft: #e6f4f1;
+  --bg-subtle: #f4f2ea;
+  --border-subtle: #e6e3d8;
+  --border-strong: #cfcab9;
+  --text-primary: #1a1a1a;
+  --text-secondary: #4a4a45;
+  --text-muted: #73726b;
+  --brand-primary: #034f46;
+  --brand-primary-hover: #023b34;
+  --brand-soft: #e8f2ef;
+  --pill-dark: #1a1a1a;
+  --pill-ink: #ffffeb;
   --amber-bg: #fffbeb;
   --amber-border: #d97706;
   --amber-text: #92400e;
@@ -23,9 +25,12 @@
   --green-bg: #ecfdf5;
   --green-border: #059669;
   --green-text: #065f46;
-  --radius-md: 10px;
-  --radius-sm: 6px;
-  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --radius-md: 14px;
+  --radius-sm: 8px;
+  --shadow-card: 0 1px 3px rgba(26, 26, 26, 0.05), 0 1px 2px rgba(26, 26, 26, 0.03);
+  --shadow-pill: 0 14px 36px rgba(26, 26, 26, 0.16), 0 2px 8px rgba(26, 26, 26, 0.08);
+  --font-display: "EB Garamond", Georgia, serif;
+  --font-sans: "Figtree", "Inter", system-ui, -apple-system, sans-serif;
 }
 
 *,
@@ -36,10 +41,11 @@
 
 body {
   margin: 0;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   background-color: var(--bg-page);
   color: var(--text-primary);
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -105,9 +111,10 @@ button:disabled {
 
 .brand-title-row h1 {
   margin: 0;
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .subtitle-pill {
@@ -336,27 +343,81 @@ button:disabled {
   margin-top: 4px;
 }
 
-/* Dictation Workspace */
+/* Dictation Workspace (Wispr Flow "Voice in Motion" pill + editorial transcript) */
 .dictation-workspace {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.dictation-controls-card,
-.transcript-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  box-shadow: var(--shadow-card);
+  gap: 18px;
+  align-items: stretch;
 }
 
 .dictation-controls-card {
+  background: var(--pill-dark);
+  color: var(--pill-ink);
+  border: 1px solid rgba(255, 255, 235, 0.12);
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-pill);
   display: flex;
   flex-direction: column;
   gap: 14px;
   justify-content: space-between;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+}
+
+.transcript-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.dictation-controls-card .state-pill {
+  background: rgba(255, 255, 235, 0.09);
+  color: var(--pill-ink);
+  border-color: rgba(255, 255, 235, 0.16);
+}
+
+.dictation-controls-card .state-recording {
+  background: rgba(220, 38, 38, 0.25);
+  color: #fecaca;
+  border-color: #ef4444;
+}
+
+.dictation-controls-card .shortcut-hint {
+  color: rgba(255, 255, 235, 0.68);
+}
+
+.dictation-controls-card .shortcut-hint kbd {
+  background: rgba(255, 255, 235, 0.12);
+  color: var(--pill-ink);
+  border-color: rgba(255, 255, 235, 0.24);
+}
+
+.dictation-controls-card .btn-dictate {
+  border-radius: 999px;
+  padding: 11px 20px;
+  background: var(--brand-primary);
+  color: #ffffeb;
+}
+
+.dictation-controls-card .btn-dictate:hover:not(:disabled) {
+  background: #04685c;
+}
+
+.dictation-controls-card .btn-correction {
+  border-radius: 999px;
+  background: rgba(255, 255, 235, 0.1);
+  color: #ffffeb;
+  border: 1px solid rgba(255, 255, 235, 0.24);
+}
+
+.dictation-controls-card .btn-cancel-capture {
+  border-radius: 999px;
+  background: rgba(255, 255, 235, 0.14);
+  color: #ffffeb;
+  border: 1px solid rgba(255, 255, 235, 0.22);
 }
 
 .speak-controls {
@@ -488,31 +549,32 @@ button:disabled {
 /* Waveform */
 .waveform-box {
   height: 52px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  background: rgba(255, 255, 235, 0.05);
+  border: 1px solid rgba(255, 255, 235, 0.1);
+  border-radius: 999px;
+  padding: 8px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
 .waveform-box.active {
-  border-color: var(--brand-primary);
-  background: #f0fdfa;
+  border-color: #34d399;
+  background: rgba(3, 79, 70, 0.45);
 }
 
 .waveform-bar {
   flex: 1;
   min-height: 4px;
   border-radius: 999px;
-  background: #94a3b8;
-  transition: height 80ms ease;
+  background: rgba(255, 255, 235, 0.28);
+  transition: height 80ms ease, background-color 150ms ease;
 }
 
 .waveform-box.active .waveform-bar {
-  background: var(--brand-primary);
+  background: #6ee7b7;
 }
 
 /* Transcript Panel */
@@ -526,7 +588,10 @@ button:disabled {
 
 .panel-header-row h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .muted-empty {
