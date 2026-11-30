@@ -451,4 +451,38 @@ describe("ConsultationPage integration & safety invariants", () => {
     expect(socketState.cancelCapture).toHaveBeenCalledWith(secondAttemptId);
     expect(screen.queryByText("Unfinished spoken fragment")).not.toBeInTheDocument();
   });
+
+  it("supports hands-free Tap to Dictate and F9 toggle without stopping on pointer release or page clicks", async () => {
+    mockApi.getHealth.mockResolvedValue(makeHealthStatus(true));
+    mockApi.createConsultation.mockResolvedValue(makeSessionState());
+
+    render(<ConsultationPage />);
+
+    const tapBtn = await screen.findByRole("button", { name: /Tap to Dictate/i });
+    expect(tapBtn).toBeEnabled();
+
+    // Tapping green Tap to Dictate button starts capture and stays active after mouseUp
+    await act(async () => {
+      fireEvent.mouseDown(tapBtn);
+      fireEvent.mouseUp(tapBtn);
+      fireEvent.click(tapBtn);
+    });
+
+    await waitFor(() => {
+      expect(socketState.startCapture).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole("button", { name: /Stop & Transcribe/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Hold to Dictate/i })).toBeDisabled();
+
+    // Stray page clicks/mouseup or window blur must NOT interrupt hands-free recording
+    act(() => {
+      fireEvent.mouseUp(document.body);
+      fireEvent.blur(window);
+    });
+    expect(socketState.stopCapture).not.toHaveBeenCalled();
+
+    // Clicking Stop & Transcribe stops capture and requests transcription
+    fireEvent.click(screen.getByRole("button", { name: /Stop & Transcribe/i }));
+    expect(socketState.stopCapture).toHaveBeenCalledTimes(1);
+  });
 });

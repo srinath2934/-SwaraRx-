@@ -5,9 +5,11 @@ import type { CaptureState } from "../types/consultation";
 interface SpeakButtonProps {
   captureState: CaptureState;
   captureMode: "DICTATION" | "CORRECTION";
+  isHandsFree: boolean;
   liveConfigured: boolean;
   connecting?: boolean;
   hasDraft: boolean;
+  onToggleDictation: () => void;
   onStartHold: (mode: "DICTATION" | "CORRECTION") => void;
   onStopHold: () => void;
   onCancel: () => void;
@@ -16,9 +18,11 @@ interface SpeakButtonProps {
 export function SpeakButton({
   captureState,
   captureMode,
+  isHandsFree,
   liveConfigured,
   connecting = false,
   hasDraft,
+  onToggleDictation,
   onStartHold,
   onStopHold,
   onCancel,
@@ -30,6 +34,9 @@ export function SpeakButton({
     captureState === "EXTRACTING" ||
     captureState === "CORRECTING";
 
+  const isHandsFreeRecording = isRecording && captureMode === "DICTATION" && isHandsFree;
+  const isHoldDictating = isRecording && captureMode === "DICTATION" && !isHandsFree;
+
   const statusLabelMap: Record<CaptureState, string> = {
     IDLE: connecting
       ? "Connecting to backend..."
@@ -40,7 +47,9 @@ export function SpeakButton({
     RECORDING:
       captureMode === "CORRECTION"
         ? "Listening for voice correction..."
-        : "Listening — speak consultation note...",
+        : isHandsFree
+          ? "Listening hands-free — tap Stop & Transcribe or press F9"
+          : "Listening — release Hold or Spacebar to transcribe",
     FINALIZING: "Finalizing transcript with Sarvam Dictate...",
     EXTRACTING: "Structuring clinical cards with Groq...",
     CORRECTING: "Interpreting targeted voice correction...",
@@ -53,31 +62,23 @@ export function SpeakButton({
         <Button
           type="button"
           size="lg"
-          disabled={!liveConfigured || (isBusy && !isRecording)}
-          onMouseDown={() => {
-            if (!isRecording && !isBusy) onStartHold("DICTATION");
-          }}
-          onMouseUp={() => {
-            if (isRecording && captureMode === "DICTATION") onStopHold();
-          }}
-          onTouchStart={(e) => {
-            e.preventDefault();
-            if (!isRecording && !isBusy) onStartHold("DICTATION");
-          }}
-          onTouchEnd={(e) => {
-            e.preventDefault();
-            if (isRecording && captureMode === "DICTATION") onStopHold();
-          }}
-          aria-pressed={isRecording && captureMode === "DICTATION"}
+          disabled={!liveConfigured || isBusy || (isRecording && !isHandsFreeRecording)}
+          onClick={onToggleDictation}
+          aria-pressed={isHandsFreeRecording}
+          title={
+            isHandsFreeRecording
+              ? "Stop hands-free dictation and transcribe (F9 or Ctrl+M)"
+              : "Tap once to dictate hands-free — no need to hold (F9 or Ctrl+M)"
+          }
           className={
-            isRecording && captureMode === "DICTATION"
-              ? "h-11 min-w-[195px] gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              : "h-11 min-w-[195px] gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            isHandsFreeRecording
+              ? "h-11 min-w-[185px] gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              : "h-11 min-w-[185px] gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           }
         >
           {isBusy ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : isRecording && captureMode === "DICTATION" ? (
+          ) : isHandsFreeRecording ? (
             <Square className="h-4 w-4 fill-current" aria-hidden="true" />
           ) : liveConfigured ? (
             <Mic className="h-4 w-4" aria-hidden="true" />
@@ -85,9 +86,41 @@ export function SpeakButton({
             <MicOff className="h-4 w-4" aria-hidden="true" />
           )}
           <span className="text-sm font-medium">
-            {isRecording && captureMode === "DICTATION"
-              ? "Release to Finalize"
-              : "Hold to Dictate"}
+            {isHandsFreeRecording ? "Stop & Transcribe" : "Tap to Dictate"}
+          </span>
+        </Button>
+
+        <Button
+          type="button"
+          variant={isHoldDictating ? "destructive" : "outline"}
+          size="lg"
+          disabled={!liveConfigured || (isBusy && !isRecording) || (isRecording && !isHoldDictating)}
+          onMouseDown={() => {
+            if (!isRecording && !isBusy) onStartHold("DICTATION");
+          }}
+          onMouseUp={() => {
+            if (isHoldDictating) onStopHold();
+          }}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            if (!isRecording && !isBusy) onStartHold("DICTATION");
+          }}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            if (isHoldDictating) onStopHold();
+          }}
+          aria-pressed={isHoldDictating}
+          className="h-11 gap-2"
+        >
+          {isHoldDictating ? (
+            <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+          ) : liveConfigured ? (
+            <Mic className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <MicOff className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span className="text-sm font-medium">
+            {isHoldDictating ? "Release to Finalize" : "Hold to Dictate"}
           </span>
         </Button>
 
@@ -148,16 +181,16 @@ export function SpeakButton({
           {statusLabelMap[captureState]}
         </span>
         <span className="text-muted-foreground">
-          Hold{" "}
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-            Spacebar
-          </kbd>{" "}
-          or press{" "}
+          Tap green button or press{" "}
           <kbd
             title="Hands-free toggle (F9 or Ctrl+M)"
             className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground"
           >
             F9
+          </kbd>{" "}
+          (hands-free) · Hold{" "}
+          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+            Spacebar
           </kbd>
         </span>
       </div>

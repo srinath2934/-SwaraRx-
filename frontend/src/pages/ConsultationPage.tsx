@@ -97,6 +97,7 @@ export function ConsultationPage() {
 
   const [captureState, setCaptureState] = useState<CaptureState>("IDLE");
   const [captureMode, setCaptureMode] = useState<"DICTATION" | "CORRECTION">("DICTATION");
+  const [isHandsFree, setIsHandsFree] = useState<boolean>(false);
   const [provisionalText, setProvisionalText] = useState<string>("");
   const [clarification, setClarification] = useState<ClarificationPrompt | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -127,6 +128,11 @@ export function ConsultationPage() {
   const holdReleasedEarlyRef = useRef<boolean>(false);
   const toggleActiveRef = useRef<boolean>(false);
 
+  const setHandsFree = useCallback((active: boolean) => {
+    toggleActiveRef.current = active;
+    setIsHandsFree(active);
+  }, []);
+
   const sessionRef = useRef<SessionDocumentState | null>(session);
   sessionRef.current = session;
 
@@ -145,10 +151,11 @@ export function ConsultationPage() {
 
   const handleDeviceError = useCallback((message: string) => {
     activeAttemptIdRef.current = null;
+    setHandsFree(false);
     setProvisionalText("");
     setErrorMessage(message);
     setCaptureState("ERROR");
-  }, []);
+  }, [setHandsFree]);
 
   const recorder = useAudioRecorder({
     onAudioChunk: handleAudioChunk,
@@ -195,6 +202,8 @@ export function ConsultationPage() {
         return;
       }
       activeAttemptIdRef.current = null;
+      setHandsFree(false);
+      recorderCancelRef.current();
       setProvisionalText("");
       setErrorMessage(event.message);
       setCaptureState("ERROR");
@@ -213,9 +222,11 @@ export function ConsultationPage() {
           setCaptureState("FINALIZING");
         } else if (event.state === "CANCELLED") {
           activeAttemptIdRef.current = null;
+          setHandsFree(false);
           setProvisionalText("");
           setCaptureState("IDLE");
         } else if (event.state === "IDLE") {
+          setHandsFree(false);
           setCaptureState("IDLE");
         }
         break;
@@ -282,6 +293,7 @@ export function ConsultationPage() {
       }
       case "document.updated": {
         activeAttemptIdRef.current = null;
+        setHandsFree(false);
         setProvisionalText("");
         setClarification(null);
         setErrorMessage(null);
@@ -303,6 +315,7 @@ export function ConsultationPage() {
       }
       case "clarification.required": {
         activeAttemptIdRef.current = null;
+        setHandsFree(false);
         setProvisionalText("");
         setClarification({
           attempt_id: event.attempt_id,
@@ -315,7 +328,7 @@ export function ConsultationPage() {
         break;
       }
     }
-  }, []);
+  }, [setHandsFree]);
 
   const handleSocketEventRef = useRef(handleSocketEvent);
   handleSocketEventRef.current = handleSocketEvent;
@@ -332,7 +345,7 @@ export function ConsultationPage() {
           activeAttemptIdRef.current = null;
           holdReleasedEarlyRef.current = false;
           spaceHoldRef.current = false;
-          toggleActiveRef.current = false;
+          setHandsFree(false);
           recorderCancelRef.current();
           setProvisionalText("");
           setErrorMessage(
@@ -346,12 +359,12 @@ export function ConsultationPage() {
     void socket.connect(sessionId).catch(() => {
       setWsConnected(false);
     });
-  }, []);
+  }, [setHandsFree]);
 
   const resetTransientControls = useCallback(() => {
     activeAttemptIdRef.current = null;
     spaceHoldRef.current = false;
-    toggleActiveRef.current = false;
+    setHandsFree(false);
     recorderCancelRef.current();
     setProvisionalText("");
     setClarification(null);
@@ -362,7 +375,7 @@ export function ConsultationPage() {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
-  }, []);
+  }, [setHandsFree]);
 
   useEffect(() => {
     let active = true;
@@ -474,9 +487,10 @@ export function ConsultationPage() {
       if (activeAttemptIdRef.current === attemptId) {
         activeAttemptIdRef.current = null;
       }
+      setHandsFree(false);
       if (granted) {
         setCaptureState("IDLE");
-        setErrorMessage("Microphone access granted. Hold Spacebar or Hold to Dictate while speaking.");
+        setErrorMessage("Microphone access granted. Click Tap to Dictate (or F9) hands-free, or hold Spacebar / Hold to Dictate.");
       }
       return;
     }
@@ -490,12 +504,14 @@ export function ConsultationPage() {
         activeAttemptIdRef.current = null;
         sock.cancelCapture(attemptId);
       }
+      setHandsFree(false);
       return;
     }
 
     if (activeAttemptIdRef.current !== attemptId) {
       recorderCancelRef.current();
       sock.cancelCapture(attemptId);
+      setHandsFree(false);
       return;
     }
 
@@ -505,16 +521,16 @@ export function ConsultationPage() {
       recorderCancelRef.current();
       sock.cancelCapture(attemptId);
       setCaptureState("IDLE");
-      toggleActiveRef.current = false;
-      setErrorMessage("Hold Spacebar or Hold to Dictate while speaking, or press F9 (Ctrl+M) to toggle hands-free.");
+      setHandsFree(false);
+      setErrorMessage("Hold to Dictate must be held down while speaking. Use the green Tap to Dictate button (or F9) for hands-free.");
       return;
     }
 
     setCaptureState("RECORDING");
-  }, []);
+  }, [setHandsFree]);
 
   const stopHold = useCallback(() => {
-    toggleActiveRef.current = false;
+    setHandsFree(false);
     if (captureStateRef.current === "PERMISSION_REQUESTED" && activeAttemptIdRef.current) {
       holdReleasedEarlyRef.current = true;
       return;
@@ -525,20 +541,20 @@ export function ConsultationPage() {
     recorderStopRef.current();
     socketRef.current?.stopCapture(activeAttemptIdRef.current);
     setCaptureState("FINALIZING");
-  }, []);
+  }, [setHandsFree]);
 
   const cancelCapture = useCallback(() => {
     const attemptId = activeAttemptIdRef.current;
     activeAttemptIdRef.current = null;
     spaceHoldRef.current = false;
-    toggleActiveRef.current = false;
+    setHandsFree(false);
     recorderCancelRef.current();
     if (attemptId && socketRef.current?.isOpen()) {
       socketRef.current.cancelCapture(attemptId);
     }
     setProvisionalText("");
     setCaptureState("IDLE");
-  }, []);
+  }, [setHandsFree]);
 
   const triggerToggleDictation = useCallback(() => {
     if (!liveConfiguredRef.current || clarificationRef.current !== null) return;
@@ -547,9 +563,9 @@ export function ConsultationPage() {
       return;
     }
     if (BUSY_STATES.has(captureStateRef.current)) return;
-    toggleActiveRef.current = true;
+    setHandsFree(true);
     void startHold("DICTATION");
-  }, [startHold, stopHold]);
+  }, [startHold, stopHold, setHandsFree]);
 
   const triggerToggleDictationRef = useRef(triggerToggleDictation);
   triggerToggleDictationRef.current = triggerToggleDictation;
@@ -575,7 +591,7 @@ export function ConsultationPage() {
 
       e.preventDefault();
       spaceHoldRef.current = true;
-      toggleActiveRef.current = false;
+      setHandsFree(false);
       if (
         captureStateRef.current === "IDLE" ||
         captureStateRef.current === "ERROR"
@@ -589,14 +605,14 @@ export function ConsultationPage() {
       if (!spaceHoldRef.current) return;
       e.preventDefault();
       spaceHoldRef.current = false;
-    toggleActiveRef.current = false;
+      setHandsFree(false);
       stopHold();
     };
 
     const handleWindowBlur = () => {
       if (spaceHoldRef.current) {
         spaceHoldRef.current = false;
-    toggleActiveRef.current = false;
+        setHandsFree(false);
         stopHold();
       }
     };
@@ -618,7 +634,7 @@ export function ConsultationPage() {
       window.removeEventListener("mouseup", handleWindowMouseUp);
       window.removeEventListener("blur", handleWindowBlur);
     };
-  }, [startHold, stopHold]);
+  }, [startHold, stopHold, setHandsFree]);
 
   const handleLoadDemo = async () => {
     setSaving(true);
@@ -1131,10 +1147,15 @@ export function ConsultationPage() {
               <SpeakButton
                 captureState={captureState}
                 captureMode={captureMode}
+                isHandsFree={isHandsFree}
                 liveConfigured={liveConfigured}
                 connecting={loadingInitial && !health}
                 hasDraft={hasDraft}
-                onStartHold={(mode) => void startHold(mode)}
+                onToggleDictation={triggerToggleDictation}
+                onStartHold={(mode) => {
+                  setHandsFree(false);
+                  void startHold(mode);
+                }}
                 onStopHold={stopHold}
                 onCancel={cancelCapture}
               />
