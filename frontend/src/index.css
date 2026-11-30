@@ -70,12 +70,12 @@ button:disabled {
 }
 
 .app-shell {
-  max-width: 1220px;
+  max-width: 1260px;
   margin: 0 auto;
-  padding: 20px 20px 48px;
+  padding: 12px 18px 24px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 /* Header */
@@ -83,13 +83,13 @@ button:disabled {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 16px 20px;
+  padding: 10px 16px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .brand-block {
@@ -681,7 +681,10 @@ button:disabled {
 
 .transcript-turn p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 1.12rem;
+  line-height: 1.55;
+  font-weight: 500;
+  color: var(--text-primary);
 }
 
 .turn-provisional {
@@ -701,7 +704,7 @@ button:disabled {
 .clinical-col-right {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -709,11 +712,11 @@ button:disabled {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 16px 18px;
+  padding: 12px 14px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .clinical-card-wide {
