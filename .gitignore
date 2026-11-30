@@ -23,3 +23,6 @@ frontend/.vite/
 *.log
 .DS_Store
 Thumbs.db
+
+# Internal governance & submission source docs (excluded from public repo)
+docs/00_Governance/
