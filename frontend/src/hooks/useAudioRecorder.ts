@@ -40,6 +40,11 @@ export function computeNormalizedRms(samples: Float32Array): number {
   return Math.min(1, rms * 5.5);
 }
 
+export interface AudioInputDevice {
+  deviceId: string;
+  label: string;
+}
+
 interface UseAudioRecorderOptions {
   onAudioChunk: (pcm16Buffer: ArrayBuffer) => void;
   onDeviceError: (message: string) => void;
@@ -47,6 +52,8 @@ interface UseAudioRecorderOptions {
 
 export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecorderOptions) {
   const [levels, setLevels] = useState<number[]>(() => Array(20).fill(0.08));
+  const [devices, setDevices] = useState<AudioInputDevice[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
@@ -86,6 +93,26 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
 
   useEffect(() => cleanup, [cleanup]);
 
+  const refreshDevices = useCallback(async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const inputs = list
+        .filter((d) => d.kind === "audioinput")
+        .map((d, i) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Microphone ${i + 1}`,
+        }));
+      setDevices(inputs);
+    } catch {
+      // Ignore device enumeration errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshDevices();
+  }, [refreshDevices]);
+
   const start = useCallback(async (): Promise<boolean> => {
     cleanup();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -102,14 +129,20 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
         await ctx.resume();
       }
 
+      const audioConstraints: MediaTrackConstraints = {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      };
+      if (selectedDeviceId) {
+        audioConstraints.deviceId = { exact: selectedDeviceId };
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
+        audio: audioConstraints,
       });
+      void refreshDevices();
 
       const audioTrack = stream.getAudioTracks()[0];
       if (!audioTrack) {
@@ -174,7 +207,7 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
       }
       return false;
     }
-  }, [cleanup, onAudioChunk, onDeviceError]);
+  }, [cleanup, onAudioChunk, onDeviceError, refreshDevices, selectedDeviceId]);
 
   const stop = useCallback(() => {
     if (activeRef.current && pendingSamplesRef.current.length > 0) {
@@ -184,5 +217,13 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
     cleanup();
   }, [cleanup, onAudioChunk]);
 
-  return { levels, start, stop, cancel: cleanup };
+  return {
+    levels,
+    devices,
+    selectedDeviceId,
+    setSelectedDeviceId,
+    start,
+    stop,
+    cancel: cleanup,
+  };
 }

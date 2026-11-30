@@ -17,6 +17,7 @@ class AudioTurnTracker:
     max_bytes: int
     bytes_received: int = 0
     chunks_received: int = 0
+    peak_sample: int = 0
 
     def record_chunk(self, payload: bytes) -> None:
         if not payload:
@@ -31,6 +32,13 @@ class AudioTurnTracker:
                 "AUDIO_LIMIT_EXCEEDED",
                 "Maximum single-turn recording duration reached; please stop and review.",
             )
+        import struct
+        count = len(payload) // 2
+        if count > 0:
+            samples = struct.unpack(f"<{count}h", payload)
+            chunk_peak = max(abs(s) for s in samples)
+            if chunk_peak > self.peak_sample:
+                self.peak_sample = chunk_peak
         self.bytes_received += len(payload)
         self.chunks_received += 1
 

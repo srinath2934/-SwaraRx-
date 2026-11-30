@@ -917,6 +917,33 @@ export function ConsultationPage() {
               onCancel={cancelCapture}
             />
             <Waveform levels={recorder.levels} active={captureState === "RECORDING"} />
+            {(recorder.devices?.length ?? 0) > 0 && (
+              <div className="mic-device-row" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.78rem", opacity: 0.85 }}>
+                <label htmlFor="mic-select">Mic:</label>
+                <select
+                  id="mic-select"
+                  value={recorder.selectedDeviceId ?? ""}
+                  onChange={(e) => recorder.setSelectedDeviceId?.(e.target.value)}
+                  disabled={captureState === "RECORDING"}
+                  style={{
+                    flex: 1,
+                    background: "rgba(255,255,235,0.08)",
+                    color: "#ffffeb",
+                    border: "1px solid rgba(255,255,235,0.2)",
+                    borderRadius: "8px",
+                    padding: "4px 8px",
+                    fontSize: "0.78rem",
+                  }}
+                >
+                  <option value="" style={{ color: "#1a1a1a" }}>System Default Microphone</option>
+                  {(recorder.devices ?? []).map((d) => (
+                    <option key={d.deviceId} value={d.deviceId} style={{ color: "#1a1a1a" }}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <TranscriptPreview

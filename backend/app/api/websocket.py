@@ -330,11 +330,12 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
                     continue
 
                 logger.info(
-                    "capture_stopped session_id=%s attempt_id=%s chunks=%d bytes=%d finals=%d",
+                    "capture_stopped session_id=%s attempt_id=%s chunks=%d bytes=%d peak=%d finals=%d",
                     session_id,
                     state.attempt_id,
                     state.tracker.chunks_received,
                     state.tracker.bytes_received,
+                    state.tracker.peak_sample,
                     len(state.dictation_finals) + len(state.raw_finals),
                 )
 
@@ -354,10 +355,15 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
                 raw_text_combined = " ".join(raw_parts).strip() or None
 
                 if not final_text:
+                    msg = (
+                        "Microphone audio was silent (peak=0). Check that the right microphone is selected and not muted."
+                        if state.tracker.peak_sample < 50
+                        else "No clear speech detected. Hold to dictate and try again."
+                    )
                     await _send_error(
                         websocket,
                         code="EMPTY_TRANSCRIPT",
-                        message="No clear speech detected. Hold to dictate and try again.",
+                        message=msg,
                         attempt_id=state.attempt_id,
                         retryable=True,
                     )
