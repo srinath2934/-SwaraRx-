@@ -119,6 +119,8 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
 
       const source = ctx.createMediaStreamSource(stream);
       const processor = ctx.createScriptProcessor(4096, 1, 1);
+      const muteGain = ctx.createGain();
+      muteGain.gain.value = 0;
 
       streamRef.current = stream;
       audioCtxRef.current = ctx;
@@ -145,7 +147,8 @@ export function useAudioRecorder({ onAudioChunk, onDeviceError }: UseAudioRecord
       };
 
       source.connect(processor);
-      processor.connect(ctx.destination);
+      processor.connect(muteGain);
+      muteGain.connect(ctx.destination);
       return true;
     } catch (err) {
       cleanup();

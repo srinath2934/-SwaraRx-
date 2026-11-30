@@ -85,6 +85,8 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
     )
 
     active: ActiveCaptureState | None = None
+    connecting_attempt_id: str | None = None
+    pre_connect_audio: list[bytes] = []
 
     async def cleanup_active(*, cancel: bool) -> None:
         nonlocal active
@@ -157,6 +159,8 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
 
             if "bytes" in message and message["bytes"] is not None:
                 if active is None or active.cancelled:
+                    if connecting_attempt_id is not None and len(pre_connect_audio) < 100:
+                        pre_connect_audio.append(message["bytes"])
                     continue
                 try:
                     active.tracker.record_chunk(message["bytes"])
@@ -209,6 +213,8 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
                     tracker = validate_audio_config(payload.get("audio_config"), container.settings)
                     tracker.attempt_id = attempt_id
                     await container.session_manager.set_active_attempt(session_id, attempt_id)
+                    connecting_attempt_id = attempt_id
+                    pre_connect_audio.clear()
 
                     sarvam_session = container.sarvam_factory.create_session()
                     await sarvam_session.connect()
@@ -220,6 +226,11 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
                     )
                     state.reader_task = asyncio.create_task(sarvam_reader(state))
                     await sarvam_session.start_speech()
+                    for buffered_chunk in pre_connect_audio:
+                        state.tracker.record_chunk(buffered_chunk)
+                        await state.sarvam_session.send_audio(buffered_chunk)
+                    pre_connect_audio.clear()
+                    connecting_attempt_id = None
                     active = state
 
                     await _send_json(
@@ -233,6 +244,8 @@ async def consultation_websocket(websocket: WebSocket, session_id: str) -> None:
                         },
                     )
                 except (ValidationDomainError, ProviderError) as exc:
+                    connecting_attempt_id = None
+                    pre_connect_audio.clear()
                     await container.session_manager.clear_active_attempt(session_id, attempt_id)
                     retryable = getattr(exc, "retryable", False)
                     await _send_error(

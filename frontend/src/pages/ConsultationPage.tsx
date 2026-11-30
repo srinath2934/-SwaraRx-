@@ -104,6 +104,7 @@ export function ConsultationPage() {
   const socketRef = useRef<ConsultationSocket | null>(null);
   const activeAttemptIdRef = useRef<string | null>(null);
   const spaceHoldRef = useRef<boolean>(false);
+  const holdReleasedEarlyRef = useRef<boolean>(false);
 
   const sessionRef = useRef<SessionDocumentState | null>(session);
   sessionRef.current = session;
@@ -366,28 +367,15 @@ export function ConsultationPage() {
 
     const attemptId = createAttemptId();
     activeAttemptIdRef.current = attemptId;
+    holdReleasedEarlyRef.current = false;
     setCaptureMode(mode);
     setErrorMessage(null);
     setClarification(null);
     setProvisionalText("");
     setCaptureState("PERMISSION_REQUESTED");
 
-    const started = await recorderStartRef.current();
-    if (!started) {
-      if (activeAttemptIdRef.current === attemptId) {
-        activeAttemptIdRef.current = null;
-      }
-      return;
-    }
-
-    if (activeAttemptIdRef.current !== attemptId) {
-      recorderCancelRef.current();
-      return;
-    }
-
     const sock = socketRef.current;
     if (!sock) {
-      recorderCancelRef.current();
       activeAttemptIdRef.current = null;
       setErrorMessage("WebSocket client unavailable. Existing draft preserved.");
       setCaptureState("ERROR");
@@ -398,7 +386,6 @@ export function ConsultationPage() {
       try {
         await sock.connect(currentSession.session_id);
       } catch {
-        recorderCancelRef.current();
         activeAttemptIdRef.current = null;
         setErrorMessage(
           "Unable to reach live dictation WebSocket. Existing draft preserved."
@@ -409,15 +396,43 @@ export function ConsultationPage() {
     }
 
     if (activeAttemptIdRef.current !== attemptId) {
-      recorderCancelRef.current();
       return;
     }
 
+    // Tell backend to open Sarvam WS before/as microphone capture begins so pre-connect chunks are buffered.
     sock.startCapture(attemptId, mode);
+
+    const started = await recorderStartRef.current();
+    if (!started) {
+      if (activeAttemptIdRef.current === attemptId) {
+        activeAttemptIdRef.current = null;
+        sock.cancelCapture(attemptId);
+      }
+      return;
+    }
+
+    if (activeAttemptIdRef.current !== attemptId) {
+      recorderCancelRef.current();
+      sock.cancelCapture(attemptId);
+      return;
+    }
+
+    if (holdReleasedEarlyRef.current) {
+      holdReleasedEarlyRef.current = false;
+      recorderStopRef.current();
+      sock.stopCapture(attemptId);
+      setCaptureState("FINALIZING");
+      return;
+    }
+
     setCaptureState("RECORDING");
   }, []);
 
   const stopHold = useCallback(() => {
+    if (captureStateRef.current === "PERMISSION_REQUESTED" && activeAttemptIdRef.current) {
+      holdReleasedEarlyRef.current = true;
+      return;
+    }
     if (captureStateRef.current !== "RECORDING" || !activeAttemptIdRef.current) {
       return;
     }
