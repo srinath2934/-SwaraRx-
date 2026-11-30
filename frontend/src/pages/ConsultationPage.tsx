@@ -27,6 +27,7 @@ import type {
 import { ApiClientError, consultationApi } from "../services/consultationApi";
 import { ConsultationSocket, type ServerSocketEvent } from "../services/consultationSocket";
 import { useAudioRecorder } from "../hooks/useAudioRecorder";
+import { formatClinicalNotepadText } from "../utils/formatClinicalNote";
 import { SpeakButton } from "../components/SpeakButton";
 import { Waveform } from "../components/Waveform";
 import { TranscriptPreview } from "../components/TranscriptPreview";
@@ -276,6 +277,18 @@ export function ConsultationPage() {
         setErrorMessage(null);
         setSession(event.session);
         setCaptureState("IDLE");
+        if (autoCopyRef.current && navigator.clipboard?.writeText) {
+          const noteText = formatClinicalNotepadText(event.session);
+          if (noteText) {
+            void navigator.clipboard
+              .writeText(noteText)
+              .then(() => {
+                setCopiedNotice("Clinical note copied");
+                setTimeout(() => setCopiedNotice(null), 2500);
+              })
+              .catch(() => undefined);
+          }
+        }
         break;
       }
       case "clarification.required": {
@@ -798,10 +811,12 @@ export function ConsultationPage() {
   }, []);
 
   const handleCopyLatest = useCallback(() => {
-    const text = sessionRef.current?.transcript.combined_final_text?.trim();
-    if (!text || !navigator.clipboard?.writeText) return;
+    const current = sessionRef.current;
+    if (!current || !navigator.clipboard?.writeText) return;
+    const text = formatClinicalNotepadText(current) || current.transcript.combined_final_text?.trim();
+    if (!text) return;
     void navigator.clipboard.writeText(text).then(() => {
-      setCopiedNotice("Copied to clipboard");
+      setCopiedNotice("Clinical note copied");
       setTimeout(() => setCopiedNotice(null), 2500);
     });
   }, []);
@@ -870,6 +885,16 @@ export function ConsultationPage() {
             </div>
 
             <div className="session-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={handleCopyLatest}
+                disabled={!hasDraft}
+                title="Copy structured clinical note for Notepad / EMR"
+              >
+                {copiedNotice ? <Check size={15} /> : <Copy size={15} />}
+                <span>{copiedNotice ? "Copied!" : "Copy Note"}</span>
+              </button>
               <button
                 type="button"
                 className="btn-secondary"
