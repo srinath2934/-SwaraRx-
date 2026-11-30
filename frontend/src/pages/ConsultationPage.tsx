@@ -730,6 +730,8 @@ export function ConsultationPage() {
             <div className="status-badges">
               {session?.is_demo || session?.mode === "DEMO" ? (
                 <span className="badge badge-demo">DEMO — SYNTHETIC DATA</span>
+              ) : loadingInitial && !health ? (
+                <span className="badge badge-ws-off">CONNECTING...</span>
               ) : liveConfigured ? (
                 <span className="badge badge-live">LIVE</span>
               ) : (
@@ -776,7 +778,7 @@ export function ConsultationPage() {
           </div>
         </header>
 
-        {!liveConfigured && (
+        {!loadingInitial && !liveConfigured && (
           <div className="notice-banner notice-keyless" role="status">
             <AlertTriangle size={17} />
             <span>
@@ -875,6 +877,7 @@ export function ConsultationPage() {
               captureState={captureState}
               captureMode={captureMode}
               liveConfigured={liveConfigured}
+              connecting={loadingInitial && !health}
               hasDraft={hasDraft}
               onStartHold={(mode) => void startHold(mode)}
               onStopHold={stopHold}

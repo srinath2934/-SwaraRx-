@@ -5,6 +5,7 @@ interface SpeakButtonProps {
   captureState: CaptureState;
   captureMode: "DICTATION" | "CORRECTION";
   liveConfigured: boolean;
+  connecting?: boolean;
   hasDraft: boolean;
   onStartHold: (mode: "DICTATION" | "CORRECTION") => void;
   onStopHold: () => void;
@@ -15,6 +16,7 @@ export function SpeakButton({
   captureState,
   captureMode,
   liveConfigured,
+  connecting = false,
   hasDraft,
   onStartHold,
   onStopHold,
@@ -28,7 +30,11 @@ export function SpeakButton({
     captureState === "CORRECTING";
 
   const statusLabelMap: Record<CaptureState, string> = {
-    IDLE: liveConfigured ? "Ready to dictate" : "Live keys not set",
+    IDLE: connecting
+      ? "Connecting to backend..."
+      : liveConfigured
+        ? "Ready to dictate"
+        : "Live keys not set",
     PERMISSION_REQUESTED: "Requesting microphone access...",
     RECORDING:
       captureMode === "CORRECTION"
